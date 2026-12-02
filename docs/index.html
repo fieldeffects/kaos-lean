@@ -80,6 +80,17 @@ green = run stayed finite, red = overflow/NaN.</p>
 <table id="rangeTable">
 <tr><th>variant</th><th>param</th><th>lower bound</th><th>upper bound</th><th>stable</th></tr>
 </table>
+
+<h2>2D stability heatmap — reacts to the sliders</h2>
+<p class="card">Pick the two axes; the other parameters use the current slider values
+(a, b, c) and Kaos defaults (d, e, f, t). 50×50 grid, 10000-step horizon, same
+overflow/NaN criterion. Green = stable, red = overflow/NaN. Recomputes when sliders move.</p>
+<div class="slider-row"><label for="selX">X axis</label>
+  <select id="selX"><option>a</option><option>b</option><option selected>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
+<div class="slider-row"><label for="selY">Y axis</label>
+  <select id="selY"><option selected>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
+<p>Status: <span id="heatBadge" class="ok">—</span></p>
+<div id="heat" style="width:100%;height:460px"></div>
 </main>
 <script>
 const FIXED = { d: 20, e: 1.833, f: 0.65, t: 0.001 };
@@ -125,7 +136,10 @@ function update() {
     marker: { size: 1.4, color: r.z, colorscale: 'Viridis', opacity: 0.85 }
   }], layout, config);
 }
-['sA', 'sB', 'sC'].forEach(id => document.getElementById(id).addEventListener('input', update));
+['sA', 'sB', 'sC'].forEach(id => document.getElementById(id).addEventListener('input', () => {
+  update();
+  if (window.drawHeatDebounced) window.drawHeatDebounced();
+}));
 update();
 </script>
 <script>
@@ -167,6 +181,64 @@ fetch('data/sweeps.json').then(r => r.json()).then(SW => {
   selVar.addEventListener('change', drawCurve);
   selParam.addEventListener('change', drawCurve);
   drawCurve();
+
+  // ---- 2D heatmap, reacts to sliders and axis selectors ----
+  const RANGE = {};
+  for (const p of ['a','b','c','d','e','f','t']) {
+    const xs = SW.standard[p].x;
+    RANGE[p] = xs.filter((_, i) => i % 4 === 0);   // 51 points per axis
+  }
+  const FIXED_DEFAULTS = { d: 20, e: 1.833, f: 0.65, t: 0.001 };
+  function simulateAt(prm, literal) {
+    let x = 1, y = 1, z = 1;
+    for (let i = 0; i < 10000; i++) {
+      x += prm.t * (prm.a*(y-x) + prm.b*x*z);
+      y += prm.t * ((literal ? prm.c*y : prm.c*x) - x*z + prm.d*y);
+      z += prm.t * (prm.e*z + x*y - prm.f*x*x);
+      if (!isFinite(x+y+z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 3.4e38)
+        return false;
+    }
+    return true;
+  }
+  let heatTimer = null;
+  function drawHeat() {
+    const badge = document.getElementById('heatBadge');
+    badge.textContent = 'computing…'; badge.className = 'ok'; badge.id = 'heatBadge';
+    setTimeout(() => {
+      const X = selX.value, Y = selY.value;
+      const literal = selVar.value === 'literal';
+      const base = { a: +sA.value, b: +sB.value, c: +sC.value, ...FIXED_DEFAULTS };
+      const gx = RANGE[X], gy = RANGE[Y];
+      const z = [];
+      for (const yv of gy) {
+        const row = [];
+        for (const xv of gx) {
+          const prm = { ...base, [X]: xv, [Y]: yv };
+          row.push(simulateAt(prm, literal) ? 1 : 0);
+        }
+        z.push(row);
+      }
+      const nStable = z.flat().reduce((s, v) => s + v, 0);
+      badge.textContent = nStable + '/' + (gx.length * gy.length) + ' cells stable';
+      badge.className = 'ok'; badge.id = 'heatBadge';
+      Plotly.react('heat', [{
+        type: 'heatmap', x: gx, y: gy, z: z,
+        colorscale: [[0, '#7f1d1d'], [1, '#14532d']], zmin: 0, zmax: 1,
+        colorbar: { tickvals: [0, 1], ticktext: ['overflow/NaN', 'stable'], len: 0.6 }
+      }], {
+        margin: { l: 60, r: 20, t: 30, b: 50 },
+        title: 'stability over ' + X + ' × ' + Y + ' (' + selVar.value + ' variant)',
+        xaxis: { title: X, type: X === 't' ? 'log' : 'linear' },
+        yaxis: { title: Y, type: Y === 't' ? 'log' : 'linear' },
+        paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
+      }, { displayModeBar: false, responsive: true });
+    }, 30);
+  }
+  window.drawHeatDebounced = () => { clearTimeout(heatTimer); heatTimer = setTimeout(drawHeat, 400); };
+  selX.addEventListener('change', drawHeat);
+  selY.addEventListener('change', drawHeat);
+  selVar.addEventListener('change', drawHeat);
+  drawHeat();
 });
 </script>
 </body>
