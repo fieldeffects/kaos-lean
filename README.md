@@ -10,6 +10,10 @@ Lean 4 formalization of dynamical systems from the [Kaos](https://github.com/fie
   `report`, and a `decide`-verified theorem that the default parameters
   satisfy the bounds. Dependency-free (Lean 4 core only; parameters are
   modeled over `ℚ` so the C decimal literals are exact and checks decidable).
+  Also contains machine-checked certificates for the empirically reported
+  stability ranges (`standardSafeRanges`, `default_in_standardSafeRanges`,
+  literal-variant exclusions, and a one-step instability lemma for the
+  literal `c*y` variant) — all proved by `decide` / core lemmas.
 - `notebooks/TSUCS2_Bounds.ipynb` — Jupyter notebook presenting the system,
   its parameter bounds, and the Lean formalization, with embedded graphics
   (pure-Python PNG rendering, no dependencies): the three-scroll attractor
