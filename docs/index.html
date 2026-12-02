@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>kaos-lean — TSUCS2 bounds checking</title>
+<title>kaos-lean — attractor explorer</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -14,9 +14,11 @@
   .card { background: #171e30; border: 1px solid #2a3450; border-radius: 8px; padding: 12px 16px; }
   #plot { width: 100%; height: 560px; }
   #heat { width: 100%; height: 460px; }
+  #certmap { width: 100%; height: 420px; }
+  #curve { width: 100%; height: 360px; }
   code { background: #0a0e18; padding: 1px 5px; border-radius: 4px; }
   .slider-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
-  .slider-row label { width: 130px; font-weight: 600; }
+  .slider-row label { width: 150px; font-weight: 600; }
   .slider-row input[type=range] { flex: 1; accent-color: #7ea6ff; }
   .slider-row .val { width: 100px; text-align: right; font-family: ui-monospace, monospace; }
   #badge, #heatBadge { font-weight: 700; padding: 2px 10px; border-radius: 6px; }
@@ -29,57 +31,43 @@
 </head>
 <body>
 <main>
-<h1>TSUCS2 — Three-Scroll Unified Chaotic System, formalized in Lean 4</h1>
+<h1>kaos-lean — attractor explorer</h1>
 <p class="card">
-  Parameters ported from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a>
-  (<code>src/chaos.c</code>) with decidable <strong>bounds checking</strong> in
+  Dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a>
+  with Lean 4 <strong>bounds checking</strong> in
   <a href="https://github.com/fieldeffects/kaos-lean/blob/main/KaosLean/TSUCS2.lean"><code>KaosLean/TSUCS2.lean</code></a>
-  (Lean 4 core only): <code>inBounds</code> predicate, boolean <code>check</code>, per-parameter
-  <code>report</code>, and a <code>decide</code>-proved theorem that the default parameters
-  (a=40, b=0.16, c=55, d=20, e=1.833, f=0.65, t=0.001) satisfy the bounds.
-  Full notebook:
-  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/notebooks/TSUCS2_Bounds.ipynb">TSUCS2_Bounds.ipynb</a>.
-  The reported stability ranges below are additionally <strong>machine-checked</strong> in Lean
-  (`decide`-proved certificates that the Kaos defaults lie inside the standard-variant ranges
-  and outside the literal-variant ones).
+  (notebook:
+  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/notebooks/TSUCS2_Bounds.ipynb">TSUCS2_Bounds.ipynb</a>).
+  Pick an attractor below — sliders, 3D plot, stability heatmap and the certified-range map are
+  generated from its parameter spec. TSUCS2 stability ranges are additionally
+  <strong>machine-checked</strong> in Lean (<code>decide</code>-proved certificates).
 </p>
 
-<h2>Interactive attractor — all parameters via sliders</h2>
-<p class="card">Standard three-scroll equations (<code>c*x</code> variant), Euler in your browser,
-init <code>(1,1,1)</code>, 30000 steps. Sliders set <strong>all seven</strong> parameters
-(t is log-scaled). The badge reports live whether the run stays free of overflow/NaN.
-Note: the literal Kaos y-equation <code>y += t*(c*y - x*z + d*y)</code> diverges
-(around step 231) — the standard <code>c*x</code> term is what makes the attractor bounded.</p>
-<div class="slider-row"><label>a (0–100)</label><input id="sA" type="range" min="0" max="100" step="0.5" value="40"><span class="val" id="vA"></span></div>
-<div class="slider-row"><label>b (0–2)</label><input id="sB" type="range" min="0" max="2" step="0.01" value="0.16"><span class="val" id="vB"></span></div>
-<div class="slider-row"><label>c (−60–100)</label><input id="sC" type="range" min="-60" max="100" step="0.8" value="55"><span class="val" id="vC"></span></div>
-<div class="slider-row"><label>d (−40–60)</label><input id="sD" type="range" min="-40" max="60" step="0.5" value="20"><span class="val" id="vD"></span></div>
-<div class="slider-row"><label>e (−10–10)</label><input id="sE" type="range" min="-10" max="10" step="0.1" value="1.833"><span class="val" id="vE"></span></div>
-<div class="slider-row"><label>f (0–2)</label><input id="sF" type="range" min="0" max="2" step="0.01" value="0.65"><span class="val" id="vF"></span></div>
-<div class="slider-row"><label>t (1e-4–1e-2, log)</label><input id="sT" type="range" min="0" max="1000" step="1" value="500"><span class="val" id="vT"></span></div>
+<h2>Attractor</h2>
+<div class="slider-row"><label for="selAttr">system</label><select id="selAttr"></select></div>
+<div id="sliders"></div>
 <p>Status: <span id="badge" class="ok">—</span></p>
 <div id="plot"></div>
 
 <h2>2D stability heatmap — reacts to the sliders</h2>
 <p class="card">Pick the two axes; every other parameter uses its current slider value.
-51×51 grid, 10000-step horizon, same overflow/NaN criterion (float32 3.4e38).
+51×51 grid, in-browser Euler, failure = NaN/inf or |state| &gt; 3.4e38 (float32 overflow).
 Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
-<div class="slider-row"><label for="selVar">variant</label>
-  <select id="selVar"><option value="standard">standard (c*x)</option><option value="literal">literal Kaos (c*y)</option></select></div>
-<div class="slider-row"><label for="selX">X axis</label>
-  <select id="selX"><option>a</option><option>b</option><option selected>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
-<div class="slider-row"><label for="selY">Y axis</label>
-  <select id="selY"><option selected>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
+<div class="slider-row" id="varRow"><label for="selVar">variant</label><select id="selVar"></select></div>
+<div class="slider-row"><label for="selX">X axis</label><select id="selX"></select></div>
+<div class="slider-row"><label for="selY">Y axis</label><select id="selY"></select></div>
 <p>Status: <span id="heatBadge" class="ok">—</span></p>
 <div id="heat"></div>
 
+<div id="certSection">
 <h2>Combined map of certified stability ranges (machine-checked in Lean)</h2>
-<p class="card">One strip per parameter, normalized to its scanned range (t log-scaled).
-Green band = certified standard-variant safe range (<code>standardSafeRanges</code>, proved by
-<code>decide</code> to contain the defaults); red band = literal <code>c*y</code> variant ranges;
-black dot = Kaos default. See <code>KaosLean/TSUCS2.lean</code>.</p>
-<div id="certmap" style="width:100%;height:420px"></div>
+<p class="card">One strip per parameter, normalized to its scanned range (log-scale params
+log-normalized). Green band = certified safe range (<code>decide</code>-proved to contain the
+defaults in <code>KaosLean/TSUCS2.lean</code>); red band = literal-variant ranges; diamond = default.</p>
+<div id="certmap"></div>
+</div>
 
+<div id="tsucs2Extras">
 <h2>Numerical stability bounds (a, b, c) — no overflow / NaN</h2>
 <p class="card">Euler at Kaos defaults, 10000-step horizon; a run fails on NaN/inf or
 |state| &gt; 3.4e38 (float32 overflow). Grid: a in [0,80], b in [0,1], c in [-40,80],
@@ -96,61 +84,196 @@ black dot = Kaos default. See <code>KaosLean/TSUCS2.lean</code>.</p>
 <p class="card">Kaos default (a=40, b=0.16, c=55): literal <code>c*y</code> variant UNSTABLE
 (diverges at step 233); standard <code>c*x</code> variant STABLE.</p>
 
-<h2>Stability curves — every parameter (a, b, c, d, e, f, t)</h2>
+<h2>Stability curves — every parameter</h2>
 <p class="card">Fine 1D sweeps (201 points per parameter, 10000-step horizon, same overflow/NaN
-criterion), all other parameters held at the Kaos defaults. Pick a variant and a parameter:
-green = run stayed finite, red = overflow/NaN.</p>
-<div class="slider-row"><label for="selParam">parameter</label>
-  <select id="selParam"><option>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
-<div id="curve" style="width:100%;height:360px"></div>
+criterion), all other parameters held at the Kaos defaults. Green = stable, red = overflow/NaN.</p>
+<div class="slider-row"><label for="selParam">parameter</label><select id="selParam"></select></div>
+<div id="curve"></div>
 <table id="rangeTable">
 <tr><th>variant</th><th>param</th><th>lower bound</th><th>upper bound</th><th>stable</th></tr>
 </table>
+</div>
 </main>
-<script>
-const STEPS = 30000, TRANSIENT = 5000, F32MAX = 3.4e38;
-const PARAMS = ['a', 'b', 'c', 'd', 'e', 'f', 't'];
 
+<script>
+"use strict";
+const F32MAX = 3.4e38;
+
+/* ================= attractor registry =================
+   Add a new system from the Kaos repo here: parameters with slider ranges,
+   initial state, Euler step, and optional variants / certified ranges. */
+const ATTRACTORS = [
+  {
+    id: 'tsucs2',
+    label: 'TSUCS2 — Three-Scroll Unified Chaotic System',
+    note: 'Literal Kaos y-equation uses c*y (diverges ~step 231); the standard variant uses c*x.',
+    state: { x: 1, y: 1, z: 1 },
+    horizon: 30000, transient: 5000, heatSteps: 10000,
+    params: {
+      a: { lo: 0, hi: 100, step: 0.5, def: 40 },
+      b: { lo: 0, hi: 2, step: 0.01, def: 0.16 },
+      c: { lo: -60, hi: 100, step: 0.8, def: 55 },
+      d: { lo: -40, hi: 60, step: 0.5, def: 20 },
+      e: { lo: -10, hi: 10, step: 0.1, def: 1.833 },
+      f: { lo: 0, hi: 2, step: 0.01, def: 0.65 },
+      t: { lo: 1e-4, hi: 1e-2, step: null, def: 0.001, log: true }
+    },
+    variants: {
+      standard: { label: 'standard (c*x)',
+        step: (p, x, y, z) => [x + p.t*(p.a*(y-x) + p.b*x*z),
+                               y + p.t*(p.c*x - x*z + p.d*y),
+                               z + p.t*(p.e*z + x*y - p.f*x*x)] },
+      literal:  { label: 'literal Kaos (c*y)',
+        step: (p, x, y, z) => [x + p.t*(p.a*(y-x) + p.b*x*z),
+                               y + p.t*(p.c*y - x*z + p.d*y),
+                               z + p.t*(p.e*z + x*y - p.f*x*x)] }
+    },
+    defaultVariant: 'standard',
+    cert: { // certified safe ranges per param: [standardLo, standardHi, literalLo, literalHi]
+      a: [32.5, 100, null, null], b: [0.01, 1.27, null, null],
+      c: [-60, 86.4, -60, 4], d: [-40, 25, -40, -30.5],
+      e: [-10, 6.8, null, null], f: [0.52, 0.73, null, null],
+      t: [1e-4, 0.009, null, null]
+    },
+    sweeps: true
+  },
+  {
+    id: 'lorenz',
+    label: 'Lorenz',
+    note: 'From src/chaos.c lorenz_init/iterate (delta = 1).',
+    state: { x: 0.1, y: 0, z: 0 },
+    horizon: 30000, transient: 5000, heatSteps: 10000,
+    params: {
+      a: { lo: 1, hi: 30, step: 0.1, def: 10 },
+      b: { lo: 1, hi: 60, step: 0.1, def: 28 },
+      c: { lo: 0.5, hi: 5, step: 0.01, def: 8/3 },
+      t: { lo: 1e-4, hi: 5e-2, step: null, def: 0.01, log: true },
+      delta: { lo: 0.1, hi: 2, step: 0.01, def: 1 }
+    },
+    variants: {
+      standard: { label: 'lorenz',
+        step: (p, x, y, z) => [x + p.t*p.a*(y-x)*p.delta,
+                               y + p.t*(x*(p.b-z)-y)*p.delta,
+                               z + p.t*(x*y - p.c*z)*p.delta] }
+    },
+    defaultVariant: 'standard',
+    cert: null,
+    sweeps: false
+  }
+];
+
+/* ================= generic core UI ================= */
+const $ = id => document.getElementById(id);
+let CUR = ATTRACTORS[0];
+
+function paramValue(name) {
+  const spec = CUR.params[name];
+  const el = $('sl' + name);
+  if (spec.log) return 10 ** (Math.log10(spec.lo) + (+el.value) / 1000 * (Math.log10(spec.hi) - Math.log10(spec.lo)));
+  return +el.value;
+}
 function sliderParams() {
-  return {
-    a: +sA.value, b: +sB.value, c: +sC.value, d: +sD.value,
-    e: +sE.value, f: +sF.value, t: 10 ** (-4 + (+sT.value) / 1000 * 2)
-  };
+  const p = {};
+  for (const name of Object.keys(CUR.params)) p[name] = paramValue(name);
+  return p;
+}
+
+function buildAttractorSelect() {
+  const sel = $('selAttr');
+  sel.innerHTML = '';
+  for (const a of ATTRACTORS) {
+    const o = document.createElement('option');
+    o.value = a.id; o.textContent = a.label;
+    sel.appendChild(o);
+  }
+  sel.value = CUR.id;
+  sel.addEventListener('change', () => {
+    CUR = ATTRACTORS.find(a => a.id === sel.value);
+    buildAll();
+  });
+}
+
+function buildSliders() {
+  const box = $('sliders');
+  box.innerHTML = '';
+  for (const [name, spec] of Object.entries(CUR.params)) {
+    const row = document.createElement('div');
+    row.className = 'slider-row';
+    const label = document.createElement('label');
+    const logNote = spec.log ? ' (log)' : '';
+    label.textContent = name + ' (' + spec.lo + '–' + spec.hi + logNote + ')';
+    const input = document.createElement('input');
+    input.type = 'range'; input.id = 'sl' + name;
+    if (spec.log) { input.min = 0; input.max = 1000; input.step = 1;
+      input.value = Math.round(1000 * (Math.log10(spec.def) - Math.log10(spec.lo)) / (Math.log10(spec.hi) - Math.log10(spec.lo)));
+    } else { input.min = spec.lo; input.max = spec.hi; input.step = spec.step; input.value = spec.def; }
+    const val = document.createElement('span');
+    val.className = 'val'; val.id = 'vl' + name;
+    input.addEventListener('input', () => { update(); drawHeatDebounced(); });
+    row.appendChild(label); row.appendChild(input); row.appendChild(val);
+    box.appendChild(row);
+  }
+}
+
+function buildVariantSelect() {
+  const keys = Object.keys(CUR.variants);
+  $('varRow').style.display = keys.length > 1 ? '' : 'none';
+  const sel = $('selVar');
+  sel.innerHTML = '';
+  for (const k of keys) {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = CUR.variants[k].label;
+    sel.appendChild(o);
+  }
+  sel.value = CUR.defaultVariant;
+  sel.onchange = () => { update(); drawHeat(); drawCurveIf(); };
+}
+
+function buildAxisSelects() {
+  const names = Object.keys(CUR.params);
+  for (const id of ['selX', 'selY']) {
+    const sel = $(id);
+    sel.innerHTML = '';
+    for (const n of names) { const o = document.createElement('option'); o.value = n; o.textContent = n; sel.appendChild(o); }
+    sel.onchange = drawHeat;
+  }
+  $('selX').value = names[Math.min(2, names.length - 1)];
+  $('selY').value = names[0];
+}
+
+function currentStep() {
+  return CUR.variants[$('selVar').value || CUR.defaultVariant].step;
 }
 
 function simulate(p, steps, transient) {
-  let x = 1, y = 1, z = 1;
+  const step = currentStep();
+  let { x, y, z } = CUR.state;
   const xs = [], ys = [], zs = [];
   for (let i = 0; i < steps; i++) {
-    x += p.t * (p.a*(y-x) + p.b*x*z);
-    y += p.t * (p.c*x - x*z + p.d*y);   // standard c*x variant
-    z += p.t * (p.e*z + x*y - p.f*x*x);
-    if (!isFinite(x+y+z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > F32MAX)
+    [x, y, z] = step(p, x, y, z);
+    if (!isFinite(x + y + z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > F32MAX)
       return { ok: false, step: i };
     if (i >= transient) { xs.push(x); ys.push(y); zs.push(z); }
   }
   return { ok: true, x: xs, y: ys, z: zs };
 }
 
-const layout = {
+function fmtVal(name, v) {
+  return CUR.params[name].log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
+}
+
+const plotLayout = {
   margin: { l: 0, r: 0, t: 0, b: 0 },
   scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' } },
-  paper_bgcolor: '#171e30', plot_bgcolor: '#171e30',
-  font: { color: '#e8ecf4' }
+  paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
 };
-const config = { displayModeBar: false, responsive: true };
-
-function fmt(p) {
-  return { a: p.a, b: p.b, c: p.c, d: p.d, e: p.e, f: p.f, t: p.t.toExponential(2) };
-}
+const plotConfig = { displayModeBar: false, responsive: true };
 
 function update() {
   const p = sliderParams();
-  const f = fmt(p);
-  vA.textContent = f.a; vB.textContent = f.b; vC.textContent = f.c;
-  vD.textContent = f.d; vE.textContent = f.e; vF.textContent = f.f; vT.textContent = f.t;
-  const r = simulate(p, STEPS, TRANSIENT);
-  const badge = document.getElementById('badge');
+  for (const name of Object.keys(CUR.params)) $('vl' + name).textContent = fmtVal(name, p[name]);
+  const r = simulate(p, CUR.horizon, CUR.transient);
+  const badge = $('badge');
   if (!r.ok) {
     badge.textContent = 'UNSTABLE — overflow/NaN at step ' + r.step;
     badge.className = 'bad';
@@ -159,156 +282,152 @@ function update() {
   badge.textContent = 'STABLE (' + r.x.length + ' pts)';
   badge.className = 'ok';
   Plotly.react('plot', [{
-    type: 'scatter3d', mode: 'markers',
-    x: r.x, y: r.y, z: r.z,
+    type: 'scatter3d', mode: 'markers', x: r.x, y: r.y, z: r.z,
     marker: { size: 1.4, color: r.z, colorscale: 'Viridis', opacity: 0.85 }
-  }], layout, config);
+  }], plotLayout, plotConfig);
 }
 
-PARAMS.forEach(name => {
-  document.getElementById('s' + name.toUpperCase()).addEventListener('input', () => {
-    update();
-    if (window.drawHeatDebounced) window.drawHeatDebounced();
-  });
-});
-update();
-</script>
-<script>
-fetch('data/sweeps.json').then(r => r.json()).then(SW => {
-  const table = document.getElementById('rangeTable');
-  for (const variant of ['standard', 'literal']) {
-    for (const p of PARAMS) {
-      const d = SW[variant][p];
-      const xs = d.x.filter((x, i) => d.ok[i]);
-      const tr = document.createElement('tr');
-      const cells = [variant, p, xs.length ? xs[0].toPrecision(4) : '—',
-                     xs.length ? xs[xs.length-1].toPrecision(4) : '—',
-                     xs.length + '/201'];
-      tr.innerHTML = cells.map(c => '<td>' + c + '</td>').join('');
-      table.appendChild(tr);
-    }
+/* ---- generic 2D heatmap ---- */
+function axisGrid(name) {
+  const spec = CUR.params[name];
+  const n = 51, out = [];
+  for (let i = 0; i < n; i++) {
+    const f = i / (n - 1);
+    out.push(spec.log ? 10 ** (Math.log10(spec.lo) + f * (Math.log10(spec.hi) - Math.log10(spec.lo)))
+                      : spec.lo + f * (spec.hi - spec.lo));
   }
-  function drawCurve() {
-    const variant = selVar.value, p = selParam.value;
-    const d = SW[variant][p];
-    const xs = d.x.filter((x, i) => d.ok[i]);
-    const lo = xs.length ? Math.min(...xs) : null, hi = xs.length ? Math.max(...xs) : null;
-    const shapes = (lo === null) ? [] : [{ type: 'rect', xref: 'x', yref: 'paper',
-      x0: lo, x1: hi, y0: 0, y1: 1, fillcolor: 'rgba(60,170,80,0.12)', line: { width: 0 } }];
-    Plotly.react('curve', [{
-      x: d.x, y: d.ok.map(v => v ? 1 : 0), mode: 'lines',
-      line: { color: '#7ea6ff', shape: 'hv' }, name: 'stable'
+  return out;
+}
+function simulateCell(p) {
+  const step = currentStep();
+  let { x, y, z } = CUR.state;
+  for (let i = 0; i < CUR.heatSteps; i++) {
+    [x, y, z] = step(p, x, y, z);
+    if (!isFinite(x + y + z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > F32MAX) return 0;
+  }
+  return 1;
+}
+let heatTimer = null;
+function drawHeat() {
+  const badge = $('heatBadge');
+  badge.textContent = 'computing…'; badge.className = 'ok';
+  setTimeout(() => {
+    const X = $('selX').value, Y = $('selY').value;
+    const base = sliderParams();
+    const gx = axisGrid(X), gy = axisGrid(Y);
+    const z = gy.map(yv => gx.map(xv => simulateCell({ ...base, [X]: xv, [Y]: yv })));
+    const nStable = z.flat().reduce((s, v) => s + v, 0);
+    badge.textContent = nStable + '/' + (gx.length * gy.length) + ' cells stable';
+    Plotly.react('heat', [{
+      type: 'heatmap', x: gx, y: gy, z: z,
+      colorscale: [[0, '#7f1d1d'], [1, '#14532d']], zmin: 0, zmax: 1,
+      colorbar: { tickvals: [0, 1], ticktext: ['overflow/NaN', 'stable'], len: 0.6 }
     }], {
-      margin: { l: 50, r: 20, t: 30, b: 40 },
-      title: variant + ' variant — ' + p + (lo === null ? ' (no stable points)' :
-        ' — stable range [' + lo.toPrecision(4) + ', ' + hi.toPrecision(4) + ']'),
-      xaxis: { title: p + (p === 't' ? ' (log scale)' : ''), type: p === 't' ? 'log' : 'linear' },
-      yaxis: { title: 'stable (1) / overflow-NaN (0)', range: [-0.1, 1.1], dtick: 1 },
-      shapes: shapes,
+      margin: { l: 60, r: 20, t: 30, b: 50 },
+      title: 'stability over ' + X + ' × ' + Y + ' — ' + CUR.label.split(' — ')[0],
+      xaxis: { title: X, type: CUR.params[X].log ? 'log' : 'linear' },
+      yaxis: { title: Y, type: CUR.params[Y].log ? 'log' : 'linear' },
       paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
-    }, { displayModeBar: false, responsive: true });
-  }
-  selParam.addEventListener('change', drawCurve);
-
-  // ---- 2D heatmap, reacts to all sliders and axis selectors ----
-  const RANGE = {};
-  for (const p of PARAMS) {
-    const xs = SW.standard[p].x;
-    RANGE[p] = xs.filter((_, i) => i % 4 === 0);   // 51 points per axis
-  }
-  function simulateAt(prm, literal) {
-    let x = 1, y = 1, z = 1;
-    for (let i = 0; i < 10000; i++) {
-      x += prm.t * (prm.a*(y-x) + prm.b*x*z);
-      y += prm.t * ((literal ? prm.c*y : prm.c*x) - x*z + prm.d*y);
-      z += prm.t * (prm.e*z + x*y - prm.f*x*x);
-      if (!isFinite(x+y+z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > 3.4e38)
-        return false;
-    }
-    return true;
-  }
-  let heatTimer = null;
-  function drawHeat() {
-    const badge = document.getElementById('heatBadge');
-    badge.textContent = 'computing…'; badge.className = 'ok';
-    setTimeout(() => {
-      const X = selX.value, Y = selY.value;
-      const literal = selVar.value === 'literal';
-      const base = sliderParams();
-      const gx = RANGE[X], gy = RANGE[Y];
-      const z = [];
-      for (const yv of gy) {
-        const row = [];
-        for (const xv of gx) {
-          const prm = { ...base, [X]: xv, [Y]: yv };
-          row.push(simulateAt(prm, literal) ? 1 : 0);
-        }
-        z.push(row);
-      }
-      const nStable = z.flat().reduce((s, v) => s + v, 0);
-      badge.textContent = nStable + '/' + (gx.length * gy.length) + ' cells stable';
-      badge.className = 'ok';
-      Plotly.react('heat', [{
-        type: 'heatmap', x: gx, y: gy, z: z,
-        colorscale: [[0, '#7f1d1d'], [1, '#14532d']], zmin: 0, zmax: 1,
-        colorbar: { tickvals: [0, 1], ticktext: ['overflow/NaN', 'stable'], len: 0.6 }
-      }], {
-        margin: { l: 60, r: 20, t: 30, b: 50 },
-        title: 'stability over ' + X + ' × ' + Y + ' (' + selVar.value + ' variant)',
-        xaxis: { title: X, type: X === 't' ? 'log' : 'linear' },
-        yaxis: { title: Y, type: Y === 't' ? 'log' : 'linear' },
-        paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
-      }, { displayModeBar: false, responsive: true });
-    }, 30);
-  }
-  window.drawHeatDebounced = () => { clearTimeout(heatTimer); heatTimer = setTimeout(drawHeat, 400); };
-  selX.addEventListener('change', drawHeat);
-  selY.addEventListener('change', drawHeat);
-  selVar.addEventListener('change', () => { drawCurve(); drawHeat(); });
-  drawCurve();
-  drawHeat();
-});
-</script>
-<script>
-// Combined map of the Lean-certified stability ranges.
-const CERT = {
-  // param: [scannedLo, scannedHi, standardSafeLo, standardSafeHi, literalSafeLo, literalSafeHi, default]
-  a: [0, 100, 32.5, 100, null, null, 40],
-  b: [0, 2, 0.01, 1.27, null, null, 0.16],
-  c: [-60, 100, -60, 86.4, -60, 4, 55],
-  d: [-40, 60, -40, 25, -40, -30.5, 20],
-  e: [-10, 10, -10, 6.8, null, null, 1.833],
-  f: [0, 2, 0.52, 0.73, null, null, 0.65],
-  t: [1e-4, 1e-2, 1e-4, 0.009, null, null, 0.001]
-};
-const ORDER = ['a', 'b', 'c', 'd', 'e', 'f', 't'];
-function norm(p, v) {
-  const [lo, hi] = CERT[p];
-  return p === 't' ? (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo))
-                   : (v - lo) / (hi - lo);
+    }, plotConfig);
+  }, 30);
 }
-const traces = [];
-ORDER.forEach((p, i) => {
-  const y = ORDER.length - 1 - i;
-  const [lo, hi, sLo, sHi, lLo, lHi, def] = CERT[p];
-  traces.push({ x: [0, 1], y: [y, y], mode: 'lines', line: { color: '#2a3450', width: 8 }, hoverinfo: 'skip', showlegend: false });
-  traces.push({ x: [norm(p, sLo), norm(p, sHi)], y: [y, y], mode: 'lines',
-                line: { color: '#22c55e', width: 8 }, name: i === 0 ? 'certified safe (standard, Lean-proved)' : undefined, showlegend: i === 0 });
-  if (lLo !== null) {
-    traces.push({ x: [norm(p, lLo), norm(p, lHi)], y: [y, y], mode: 'lines',
-                  line: { color: '#ef4444', width: 8 }, name: i === 0 ? 'literal c*y variant ranges' : undefined, showlegend: i === 0 });
+function drawHeatDebounced() { clearTimeout(heatTimer); heatTimer = setTimeout(drawHeat, 400); }
+
+/* ---- certified-range map (only for attractors with cert data) ---- */
+function drawCertMap() {
+  const sec = $('certSection');
+  if (!CUR.cert) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  const names = Object.keys(CUR.params);
+  const norm = (p, v) => {
+    const s = CUR.params[p];
+    return s.log ? (Math.log10(v) - Math.log10(s.lo)) / (Math.log10(s.hi) - Math.log10(s.lo))
+                 : (v - s.lo) / (s.hi - s.lo);
+  };
+  const traces = [];
+  names.forEach((p, i) => {
+    const y = names.length - 1 - i;
+    const [sLo, sHi, lLo, lHi] = CUR.cert[p];
+    traces.push({ x: [0, 1], y: [y, y], mode: 'lines', line: { color: '#2a3450', width: 8 }, hoverinfo: 'skip', showlegend: false });
+    traces.push({ x: [norm(p, sLo), norm(p, sHi)], y: [y, y], mode: 'lines',
+                  line: { color: '#22c55e', width: 8 }, name: i === 0 ? 'certified safe (Lean-proved)' : undefined, showlegend: i === 0 });
+    if (lLo !== null) traces.push({ x: [norm(p, lLo), norm(p, lHi)], y: [y, y], mode: 'lines',
+                  line: { color: '#ef4444', width: 8 }, name: i === 0 ? 'literal variant ranges' : undefined, showlegend: i === 0 });
+    traces.push({ x: [norm(p, CUR.params[p].def)], y: [y], mode: 'markers',
+                  marker: { color: '#e8ecf4', size: 10, symbol: 'diamond' },
+                  name: i === 0 ? 'default' : undefined, showlegend: i === 0 });
+  });
+  Plotly.react('certmap', traces, {
+    margin: { l: 40, r: 20, t: 30, b: 40 },
+    title: 'Certified stability islands — ' + CUR.label.split(' — ')[0],
+    xaxis: { title: 'position within scanned range', range: [-0.03, 1.03], zeroline: false },
+    yaxis: { tickmode: 'array', tickvals: names.map((_, i) => names.length - 1 - i), ticktext: names, range: [-0.6, names.length - 0.4] },
+    paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' },
+    legend: { orientation: 'h', y: -0.18 }
+  }, plotConfig);
+}
+
+/* ---- TSUCS2-specific extras (bounds table + 1D sweep curves) ---- */
+let SW = null;
+function drawCurveIf() {
+  if (!CUR.sweeps || !SW) return;
+  const sel = $('selParam');
+  if (!sel.options.length) {
+    sel.innerHTML = '';
+    for (const p of Object.keys(CUR.params)) { const o = document.createElement('option'); o.value = p; o.textContent = p; sel.appendChild(o); }
+    sel.onchange = drawCurveIf;
   }
-  traces.push({ x: [norm(p, def)], y: [y], mode: 'markers', marker: { color: '#e8ecf4', size: 10, symbol: 'diamond' },
-                name: i === 0 ? 'Kaos default' : undefined, showlegend: i === 0 });
+  const variant = $('selVar').value === 'literal' ? 'literal' : 'standard';
+  const p = sel.value || Object.keys(CUR.params)[0];
+  sel.value = p;
+  const d = SW[variant] && SW[variant][p];
+  if (!d) return;
+  const xs = d.x.filter((x, i) => d.ok[i]);
+  const lo = xs.length ? Math.min(...xs) : null, hi = xs.length ? Math.max(...xs) : null;
+  const shapes = (lo === null) ? [] : [{ type: 'rect', xref: 'x', yref: 'paper',
+    x0: lo, x1: hi, y0: 0, y1: 1, fillcolor: 'rgba(60,170,80,0.12)', line: { width: 0 } }];
+  Plotly.react('curve', [{
+    x: d.x, y: d.ok.map(v => v ? 1 : 0), mode: 'lines', line: { color: '#7ea6ff', shape: 'hv' }
+  }], {
+    margin: { l: 50, r: 20, t: 30, b: 40 },
+    title: variant + ' — ' + p + (lo === null ? ' (no stable points)' : ' — stable range [' + lo.toPrecision(4) + ', ' + hi.toPrecision(4) + ']'),
+    xaxis: { title: p + (CUR.params[p].log ? ' (log)' : ''), type: CUR.params[p].log ? 'log' : 'linear' },
+    yaxis: { title: 'stable (1) / overflow-NaN (0)', range: [-0.1, 1.1], dtick: 1 },
+    shapes: shapes,
+    paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
+  }, plotConfig);
+}
+
+function buildAll() {
+  buildSliders();
+  buildVariantSelect();
+  buildAxisSelects();
+  $('tsucs2Extras').style.display = CUR.sweeps ? '' : 'none';
+  update();
+  drawHeat();
+  drawCertMap();
+  drawCurveIf();
+}
+
+buildAttractorSelect();
+fetch('data/sweeps.json').then(r => r.json()).then(sw => {
+  SW = sw;
+  if (SW && CUR.sweeps) {
+    const table = $('rangeTable');
+    for (const variant of ['standard', 'literal']) {
+      for (const p of Object.keys(CUR.params)) {
+        const d = SW[variant][p];
+        const xs = d.x.filter((x, i) => d.ok[i]);
+        const tr = document.createElement('tr');
+        tr.innerHTML = [variant, p, xs.length ? xs[0].toPrecision(4) : '—',
+                        xs.length ? xs[xs.length-1].toPrecision(4) : '—', xs.length + '/201']
+          .map(c => '<td>' + c + '</td>').join('');
+        table.appendChild(tr);
+      }
+    }
+  }
+  buildAll();
 });
-Plotly.react('certmap', traces, {
-  margin: { l: 40, r: 20, t: 30, b: 40 },
-  title: 'Certified stability islands — normalized per parameter',
-  xaxis: { title: 'position within scanned range (t: log scale)', range: [-0.03, 1.03], zeroline: false },
-  yaxis: { tickmode: 'array', tickvals: ORDER.map((_, i) => ORDER.length - 1 - i), ticktext: ORDER, range: [-0.6, ORDER.length - 0.4] },
-  paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' },
-  legend: { orientation: 'h', y: -0.18 }
-}, { displayModeBar: false, responsive: true });
 </script>
 </body>
 </html>
