@@ -13,17 +13,18 @@
   a { color: #7ea6ff; }
   .card { background: #171e30; border: 1px solid #2a3450; border-radius: 8px; padding: 12px 16px; }
   #plot { width: 100%; height: 560px; }
+  #heat { width: 100%; height: 460px; }
   code { background: #0a0e18; padding: 1px 5px; border-radius: 4px; }
-  .slider-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
-  .slider-row label { width: 120px; font-weight: 600; }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+  .slider-row label { width: 130px; font-weight: 600; }
   .slider-row input[type=range] { flex: 1; accent-color: #7ea6ff; }
-  .slider-row .val { width: 90px; text-align: right; font-family: ui-monospace, monospace; }
-  select { background: #0a0e18; color: #e8ecf4; border: 1px solid #2a3450; border-radius: 6px; padding: 4px 8px; }
-  #badge { font-weight: 700; padding: 2px 10px; border-radius: 6px; }
-  #badge.ok { background: #14532d; color: #86efac; }
-  #badge.bad { background: #7f1d1d; color: #fca5a5; }
+  .slider-row .val { width: 100px; text-align: right; font-family: ui-monospace, monospace; }
+  #badge, #heatBadge { font-weight: 700; padding: 2px 10px; border-radius: 6px; }
+  #badge.ok, #heatBadge.ok { background: #14532d; color: #86efac; }
+  #badge.bad, #heatBadge.bad { background: #7f1d1d; color: #fca5a5; }
   table { border-collapse: collapse; }
   th, td { text-align: left; padding: 4px 14px 4px 0; }
+  select { background: #0a0e18; color: #e8ecf4; border: 1px solid #2a3450; border-radius: 6px; padding: 4px 8px; }
 </style>
 </head>
 <body>
@@ -40,17 +41,34 @@
   <a href="https://github.com/fieldeffects/kaos-lean/blob/main/notebooks/TSUCS2_Bounds.ipynb">TSUCS2_Bounds.ipynb</a>.
 </p>
 
-<h2>Interactive attractor — tweak parameters (Plotly + in-browser simulation)</h2>
-<p class="card">Standard three-scroll equations (<code>c*x</code> variant), Euler in your browser
-at <code>t=0.001, d=20, e=1.833, f=0.65</code>, init <code>(1,1,1)</code>, 30000 steps.
-Sliders cover the scanned ranges; the badge reports live whether the run stays free of
-overflow/NaN. Note: the literal Kaos y-equation <code>y += t*(c*y - x*z + d*y)</code> diverges
+<h2>Interactive attractor — all parameters via sliders</h2>
+<p class="card">Standard three-scroll equations (<code>c*x</code> variant), Euler in your browser,
+init <code>(1,1,1)</code>, 30000 steps. Sliders set <strong>all seven</strong> parameters
+(t is log-scaled). The badge reports live whether the run stays free of overflow/NaN.
+Note: the literal Kaos y-equation <code>y += t*(c*y - x*z + d*y)</code> diverges
 (around step 231) — the standard <code>c*x</code> term is what makes the attractor bounded.</p>
-<div class="slider-row"><label>a (0–80)</label><input id="sA" type="range" min="0" max="80" step="1" value="40"><span class="val" id="vA"></span></div>
-<div class="slider-row"><label>b (0–1)</label><input id="sB" type="range" min="0" max="1" step="0.01" value="0.16"><span class="val" id="vB"></span></div>
-<div class="slider-row"><label>c (−40–80)</label><input id="sC" type="range" min="-40" max="80" step="1" value="55"><span class="val" id="vC"></span></div>
+<div class="slider-row"><label>a (0–100)</label><input id="sA" type="range" min="0" max="100" step="0.5" value="40"><span class="val" id="vA"></span></div>
+<div class="slider-row"><label>b (0–2)</label><input id="sB" type="range" min="0" max="2" step="0.01" value="0.16"><span class="val" id="vB"></span></div>
+<div class="slider-row"><label>c (−60–100)</label><input id="sC" type="range" min="-60" max="100" step="0.8" value="55"><span class="val" id="vC"></span></div>
+<div class="slider-row"><label>d (−40–60)</label><input id="sD" type="range" min="-40" max="60" step="0.5" value="20"><span class="val" id="vD"></span></div>
+<div class="slider-row"><label>e (−10–10)</label><input id="sE" type="range" min="-10" max="10" step="0.1" value="1.833"><span class="val" id="vE"></span></div>
+<div class="slider-row"><label>f (0–2)</label><input id="sF" type="range" min="0" max="2" step="0.01" value="0.65"><span class="val" id="vF"></span></div>
+<div class="slider-row"><label>t (1e-4–1e-2, log)</label><input id="sT" type="range" min="0" max="1000" step="1" value="500"><span class="val" id="vT"></span></div>
 <p>Status: <span id="badge" class="ok">—</span></p>
 <div id="plot"></div>
+
+<h2>2D stability heatmap — reacts to the sliders</h2>
+<p class="card">Pick the two axes; every other parameter uses its current slider value.
+51×51 grid, 10000-step horizon, same overflow/NaN criterion (float32 3.4e38).
+Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
+<div class="slider-row"><label for="selVar">variant</label>
+  <select id="selVar"><option value="standard">standard (c*x)</option><option value="literal">literal Kaos (c*y)</option></select></div>
+<div class="slider-row"><label for="selX">X axis</label>
+  <select id="selX"><option>a</option><option>b</option><option selected>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
+<div class="slider-row"><label for="selY">Y axis</label>
+  <select id="selY"><option selected>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
+<p>Status: <span id="heatBadge" class="ok">—</span></p>
+<div id="heat"></div>
 
 <h2>Numerical stability bounds (a, b, c) — no overflow / NaN</h2>
 <p class="card">Euler at Kaos defaults, 10000-step horizon; a run fails on NaN/inf or
@@ -72,40 +90,34 @@ overflow/NaN. Note: the literal Kaos y-equation <code>y += t*(c*y - x*z + d*y)</
 <p class="card">Fine 1D sweeps (201 points per parameter, 10000-step horizon, same overflow/NaN
 criterion), all other parameters held at the Kaos defaults. Pick a variant and a parameter:
 green = run stayed finite, red = overflow/NaN.</p>
-<div class="slider-row"><label for="selVar">variant</label>
-  <select id="selVar"><option value="standard">standard (c*x)</option><option value="literal">literal Kaos (c*y)</option></select></div>
 <div class="slider-row"><label for="selParam">parameter</label>
   <select id="selParam"><option>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
 <div id="curve" style="width:100%;height:360px"></div>
 <table id="rangeTable">
 <tr><th>variant</th><th>param</th><th>lower bound</th><th>upper bound</th><th>stable</th></tr>
 </table>
-
-<h2>2D stability heatmap — reacts to the sliders</h2>
-<p class="card">Pick the two axes; the other parameters use the current slider values
-(a, b, c) and Kaos defaults (d, e, f, t). 50×50 grid, 10000-step horizon, same
-overflow/NaN criterion. Green = stable, red = overflow/NaN. Recomputes when sliders move.</p>
-<div class="slider-row"><label for="selX">X axis</label>
-  <select id="selX"><option>a</option><option>b</option><option selected>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
-<div class="slider-row"><label for="selY">Y axis</label>
-  <select id="selY"><option selected>a</option><option>b</option><option>c</option><option>d</option><option>e</option><option>f</option><option>t</option></select></div>
-<p>Status: <span id="heatBadge" class="ok">—</span></p>
-<div id="heat" style="width:100%;height:460px"></div>
 </main>
 <script>
-const FIXED = { d: 20, e: 1.833, f: 0.65, t: 0.001 };
 const STEPS = 30000, TRANSIENT = 5000, F32MAX = 3.4e38;
+const PARAMS = ['a', 'b', 'c', 'd', 'e', 'f', 't'];
 
-function simulate(a, b, c) {
+function sliderParams() {
+  return {
+    a: +sA.value, b: +sB.value, c: +sC.value, d: +sD.value,
+    e: +sE.value, f: +sF.value, t: 10 ** (-4 + (+sT.value) / 1000 * 2)
+  };
+}
+
+function simulate(p, steps, transient) {
   let x = 1, y = 1, z = 1;
   const xs = [], ys = [], zs = [];
-  for (let i = 0; i < STEPS; i++) {
-    x += FIXED.t * (a*(y-x) + b*x*z);
-    y += FIXED.t * (c*x - x*z + FIXED.d*y);
-    z += FIXED.t * (FIXED.e*z + x*y - FIXED.f*x*x);
+  for (let i = 0; i < steps; i++) {
+    x += p.t * (p.a*(y-x) + p.b*x*z);
+    y += p.t * (p.c*x - x*z + p.d*y);   // standard c*x variant
+    z += p.t * (p.e*z + x*y - p.f*x*x);
     if (!isFinite(x+y+z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > F32MAX)
       return { ok: false, step: i };
-    if (i >= TRANSIENT) { xs.push(x); ys.push(y); zs.push(z); }
+    if (i >= transient) { xs.push(x); ys.push(y); zs.push(z); }
   }
   return { ok: true, x: xs, y: ys, z: zs };
 }
@@ -118,35 +130,44 @@ const layout = {
 };
 const config = { displayModeBar: false, responsive: true };
 
+function fmt(p) {
+  return { a: p.a, b: p.b, c: p.c, d: p.d, e: p.e, f: p.f, t: p.t.toExponential(2) };
+}
+
 function update() {
-  const a = +sA.value, b = +sB.value, c = +sC.value;
-  vA.textContent = a; vB.textContent = b; vC.textContent = c;
-  const r = simulate(a, b, c);
+  const p = sliderParams();
+  const f = fmt(p);
+  vA.textContent = f.a; vB.textContent = f.b; vC.textContent = f.c;
+  vD.textContent = f.d; vE.textContent = f.e; vF.textContent = f.f; vT.textContent = f.t;
+  const r = simulate(p, STEPS, TRANSIENT);
   const badge = document.getElementById('badge');
   if (!r.ok) {
     badge.textContent = 'UNSTABLE — overflow/NaN at step ' + r.step;
-    badge.className = 'bad'; badge.id = 'badge';
+    badge.className = 'bad';
     return;
   }
   badge.textContent = 'STABLE (' + r.x.length + ' pts)';
-  badge.className = 'ok'; badge.id = 'badge';
+  badge.className = 'ok';
   Plotly.react('plot', [{
     type: 'scatter3d', mode: 'markers',
     x: r.x, y: r.y, z: r.z,
     marker: { size: 1.4, color: r.z, colorscale: 'Viridis', opacity: 0.85 }
   }], layout, config);
 }
-['sA', 'sB', 'sC'].forEach(id => document.getElementById(id).addEventListener('input', () => {
-  update();
-  if (window.drawHeatDebounced) window.drawHeatDebounced();
-}));
+
+PARAMS.forEach(name => {
+  document.getElementById('s' + name.toUpperCase()).addEventListener('input', () => {
+    update();
+    if (window.drawHeatDebounced) window.drawHeatDebounced();
+  });
+});
 update();
 </script>
 <script>
 fetch('data/sweeps.json').then(r => r.json()).then(SW => {
   const table = document.getElementById('rangeTable');
   for (const variant of ['standard', 'literal']) {
-    for (const p of ['a', 'b', 'c', 'd', 'e', 'f', 't']) {
+    for (const p of PARAMS) {
       const d = SW[variant][p];
       const xs = d.x.filter((x, i) => d.ok[i]);
       const tr = document.createElement('tr');
@@ -166,29 +187,25 @@ fetch('data/sweeps.json').then(r => r.json()).then(SW => {
       x0: lo, x1: hi, y0: 0, y1: 1, fillcolor: 'rgba(60,170,80,0.12)', line: { width: 0 } }];
     Plotly.react('curve', [{
       x: d.x, y: d.ok.map(v => v ? 1 : 0), mode: 'lines',
-      line: { color: '#7ea6ff', shape: 'hv' },
-      name: 'stable'
+      line: { color: '#7ea6ff', shape: 'hv' }, name: 'stable'
     }], {
       margin: { l: 50, r: 20, t: 30, b: 40 },
       title: variant + ' variant — ' + p + (lo === null ? ' (no stable points)' :
         ' — stable range [' + lo.toPrecision(4) + ', ' + hi.toPrecision(4) + ']'),
-      xaxis: { title: p + (p === 't' ? ' (log scale)' : '') , type: p === 't' ? 'log' : 'linear' },
+      xaxis: { title: p + (p === 't' ? ' (log scale)' : ''), type: p === 't' ? 'log' : 'linear' },
       yaxis: { title: 'stable (1) / overflow-NaN (0)', range: [-0.1, 1.1], dtick: 1 },
       shapes: shapes,
       paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
     }, { displayModeBar: false, responsive: true });
   }
-  selVar.addEventListener('change', drawCurve);
   selParam.addEventListener('change', drawCurve);
-  drawCurve();
 
-  // ---- 2D heatmap, reacts to sliders and axis selectors ----
+  // ---- 2D heatmap, reacts to all sliders and axis selectors ----
   const RANGE = {};
-  for (const p of ['a','b','c','d','e','f','t']) {
+  for (const p of PARAMS) {
     const xs = SW.standard[p].x;
     RANGE[p] = xs.filter((_, i) => i % 4 === 0);   // 51 points per axis
   }
-  const FIXED_DEFAULTS = { d: 20, e: 1.833, f: 0.65, t: 0.001 };
   function simulateAt(prm, literal) {
     let x = 1, y = 1, z = 1;
     for (let i = 0; i < 10000; i++) {
@@ -203,11 +220,11 @@ fetch('data/sweeps.json').then(r => r.json()).then(SW => {
   let heatTimer = null;
   function drawHeat() {
     const badge = document.getElementById('heatBadge');
-    badge.textContent = 'computing…'; badge.className = 'ok'; badge.id = 'heatBadge';
+    badge.textContent = 'computing…'; badge.className = 'ok';
     setTimeout(() => {
       const X = selX.value, Y = selY.value;
       const literal = selVar.value === 'literal';
-      const base = { a: +sA.value, b: +sB.value, c: +sC.value, ...FIXED_DEFAULTS };
+      const base = sliderParams();
       const gx = RANGE[X], gy = RANGE[Y];
       const z = [];
       for (const yv of gy) {
@@ -220,7 +237,7 @@ fetch('data/sweeps.json').then(r => r.json()).then(SW => {
       }
       const nStable = z.flat().reduce((s, v) => s + v, 0);
       badge.textContent = nStable + '/' + (gx.length * gy.length) + ' cells stable';
-      badge.className = 'ok'; badge.id = 'heatBadge';
+      badge.className = 'ok';
       Plotly.react('heat', [{
         type: 'heatmap', x: gx, y: gy, z: z,
         colorscale: [[0, '#7f1d1d'], [1, '#14532d']], zmin: 0, zmax: 1,
@@ -237,7 +254,8 @@ fetch('data/sweeps.json').then(r => r.json()).then(SW => {
   window.drawHeatDebounced = () => { clearTimeout(heatTimer); heatTimer = setTimeout(drawHeat, 400); };
   selX.addEventListener('change', drawHeat);
   selY.addEventListener('change', drawHeat);
-  selVar.addEventListener('change', drawHeat);
+  selVar.addEventListener('change', () => { drawCurve(); drawHeat(); });
+  drawCurve();
   drawHeat();
 });
 </script>
