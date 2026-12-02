@@ -11,7 +11,11 @@ Lean 4 formalization of dynamical systems from the [Kaos](https://github.com/fie
   satisfy the bounds. Dependency-free (Lean 4 core only; parameters are
   modeled over `ℚ` so the C decimal literals are exact and checks decidable).
 - `notebooks/TSUCS2_Bounds.ipynb` — Jupyter notebook presenting the system,
-  its parameter bounds, and the Lean formalization.
+  its parameter bounds, and the Lean formalization, with embedded graphics
+  (pure-Python PNG rendering, no dependencies): the three-scroll attractor
+  (3D oblique + 2D projections), time series, a literal-vs-standard equation
+  divergence comparison, and a parameter bounds chart. Images are baked into
+  the notebook, so they render in the browser preview on GitHub.
 
 ## Build
 
