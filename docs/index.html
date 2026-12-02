@@ -73,6 +73,13 @@ Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
 <p>Status: <span id="heatBadge" class="ok">—</span></p>
 <div id="heat"></div>
 
+<h2>Combined map of certified stability ranges (machine-checked in Lean)</h2>
+<p class="card">One strip per parameter, normalized to its scanned range (t log-scaled).
+Green band = certified standard-variant safe range (<code>standardSafeRanges</code>, proved by
+<code>decide</code> to contain the defaults); red band = literal <code>c*y</code> variant ranges;
+black dot = Kaos default. See <code>KaosLean/TSUCS2.lean</code>.</p>
+<div id="certmap" style="width:100%;height:420px"></div>
+
 <h2>Numerical stability bounds (a, b, c) — no overflow / NaN</h2>
 <p class="card">Euler at Kaos defaults, 10000-step horizon; a run fails on NaN/inf or
 |state| &gt; 3.4e38 (float32 overflow). Grid: a in [0,80], b in [0,1], c in [-40,80],
@@ -261,6 +268,47 @@ fetch('data/sweeps.json').then(r => r.json()).then(SW => {
   drawCurve();
   drawHeat();
 });
+</script>
+<script>
+// Combined map of the Lean-certified stability ranges.
+const CERT = {
+  // param: [scannedLo, scannedHi, standardSafeLo, standardSafeHi, literalSafeLo, literalSafeHi, default]
+  a: [0, 100, 32.5, 100, null, null, 40],
+  b: [0, 2, 0.01, 1.27, null, null, 0.16],
+  c: [-60, 100, -60, 86.4, -60, 4, 55],
+  d: [-40, 60, -40, 25, -40, -30.5, 20],
+  e: [-10, 10, -10, 6.8, null, null, 1.833],
+  f: [0, 2, 0.52, 0.73, null, null, 0.65],
+  t: [1e-4, 1e-2, 1e-4, 0.009, null, null, 0.001]
+};
+const ORDER = ['a', 'b', 'c', 'd', 'e', 'f', 't'];
+function norm(p, v) {
+  const [lo, hi] = CERT[p];
+  return p === 't' ? (Math.log10(v) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo))
+                   : (v - lo) / (hi - lo);
+}
+const traces = [];
+ORDER.forEach((p, i) => {
+  const y = ORDER.length - 1 - i;
+  const [lo, hi, sLo, sHi, lLo, lHi, def] = CERT[p];
+  traces.push({ x: [0, 1], y: [y, y], mode: 'lines', line: { color: '#2a3450', width: 8 }, hoverinfo: 'skip', showlegend: false });
+  traces.push({ x: [norm(p, sLo), norm(p, sHi)], y: [y, y], mode: 'lines',
+                line: { color: '#22c55e', width: 8 }, name: i === 0 ? 'certified safe (standard, Lean-proved)' : undefined, showlegend: i === 0 });
+  if (lLo !== null) {
+    traces.push({ x: [norm(p, lLo), norm(p, lHi)], y: [y, y], mode: 'lines',
+                  line: { color: '#ef4444', width: 8 }, name: i === 0 ? 'literal c*y variant ranges' : undefined, showlegend: i === 0 });
+  }
+  traces.push({ x: [norm(p, def)], y: [y], mode: 'markers', marker: { color: '#e8ecf4', size: 10, symbol: 'diamond' },
+                name: i === 0 ? 'Kaos default' : undefined, showlegend: i === 0 });
+});
+Plotly.react('certmap', traces, {
+  margin: { l: 40, r: 20, t: 30, b: 40 },
+  title: 'Certified stability islands — normalized per parameter',
+  xaxis: { title: 'position within scanned range (t: log scale)', range: [-0.03, 1.03], zeroline: false },
+  yaxis: { tickmode: 'array', tickvals: ORDER.map((_, i) => ORDER.length - 1 - i), ticktext: ORDER, range: [-0.6, ORDER.length - 0.4] },
+  paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' },
+  legend: { orientation: 'h', y: -0.18 }
+}, { displayModeBar: false, responsive: true });
 </script>
 </body>
 </html>
