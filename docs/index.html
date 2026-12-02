@@ -48,6 +48,17 @@
 bounded and produces the attractor above.</p>
 <h3>Parameter bounds chart (green = allowed range, dot = default)</h3>
 <img src="img/boundschart.png" alt="parameter bounds chart">
+
+<h2>Numerical stability bounds (a, b, c) — no overflow / NaN</h2>
+<p class="card">Literal Kaos <code>tsucs2_iterate</code>, Euler at Kaos defaults
+(<code>t=0.001, d=20, e=1.833, f=0.65</code>, init <code>(1,1,1)</code>),
+10000-step horizon; a run fails on NaN/inf or |state| &gt; 3.4e38 (float32 overflow).
+Grid: a in [0,80], b in [0,1], c in [-40,80], 21 points each.</p>
+<table style="border-collapse:collapse">
+<tr><th style="text-align:left;padding:4px 14px 4px 0">param</th><th style="text-align:left;padding:4px 14px 4px 0">lower bound</th><th style="text-align:left;padding:4px 14px 4px 0">upper bound</th></tr>
+<tr><td>a</td><td>0</td><td>80</td></tr><tr><td>b</td><td>0</td><td>1</td></tr><tr><td>c</td><td>-40</td><td>32</td></tr>
+</table>
+<p class="card">Stable runs: 4922/9261 (53.1%)<br><br>Kaos default (a=40, b=0.16, c=55): UNSTABLE, diverges at step 233<br>standard variant (c*x) at defaults: STABLE</p>
 </main>
 <script>
 fetch('data/traj.json').then(r => r.json()).then(d => {
