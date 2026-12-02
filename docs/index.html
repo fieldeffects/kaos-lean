@@ -14,6 +14,15 @@
   .card { background: #171e30; border: 1px solid #2a3450; border-radius: 8px; padding: 12px 16px; }
   #plot { width: 100%; height: 560px; }
   code { background: #0a0e18; padding: 1px 5px; border-radius: 4px; }
+  .slider-row { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+  .slider-row label { width: 120px; font-weight: 600; }
+  .slider-row input[type=range] { flex: 1; accent-color: #7ea6ff; }
+  .slider-row .val { width: 90px; text-align: right; font-family: ui-monospace, monospace; }
+  #badge { font-weight: 700; padding: 2px 10px; border-radius: 6px; }
+  #badge.ok { background: #14532d; color: #86efac; }
+  #badge.bad { background: #7f1d1d; color: #fca5a5; }
+  table { border-collapse: collapse; }
+  th, td { text-align: left; padding: 4px 14px 4px 0; }
 </style>
 </head>
 <body>
@@ -30,36 +39,80 @@
   <a href="https://github.com/fieldeffects/kaos-lean/blob/main/notebooks/TSUCS2_Bounds.ipynb">TSUCS2_Bounds.ipynb</a>.
 </p>
 
-<h2>Interactive attractor (Plotly, rendered in your browser)</h2>
+<h2>Interactive attractor — tweak parameters (Plotly + in-browser simulation)</h2>
+<p class="card">Standard three-scroll equations (<code>c*x</code> variant), Euler in your browser
+at <code>t=0.001, d=20, e=1.833, f=0.65</code>, init <code>(1,1,1)</code>, 30000 steps.
+Sliders cover the scanned ranges; the badge reports live whether the run stays free of
+overflow/NaN. Note: the literal Kaos y-equation <code>y += t*(c*y - x*z + d*y)</code> diverges
+(around step 231) — the standard <code>c*x</code> term is what makes the attractor bounded.</p>
+<div class="slider-row"><label>a (0–80)</label><input id="sA" type="range" min="0" max="80" step="1" value="40"><span class="val" id="vA"></span></div>
+<div class="slider-row"><label>b (0–1)</label><input id="sB" type="range" min="0" max="1" step="0.01" value="0.16"><span class="val" id="vB"></span></div>
+<div class="slider-row"><label>c (−40–80)</label><input id="sC" type="range" min="-40" max="80" step="1" value="55"><span class="val" id="vC"></span></div>
+<p>Status: <span id="badge" class="ok">—</span></p>
 <div id="plot"></div>
-<p class="card">Note: the literal Kaos y-equation <code>y += t*(c*y - x*z + d*y)</code> diverges
-(around step 231); the standard three-scroll unified system uses <code>c*x</code> there, which is
-bounded and produces the attractor above.</p>
 
 <h2>Numerical stability bounds (a, b, c) — no overflow / NaN</h2>
-<p class="card">Literal Kaos <code>tsucs2_iterate</code>, Euler at Kaos defaults
-(<code>t=0.001, d=20, e=1.833, f=0.65</code>, init <code>(1,1,1)</code>),
-10000-step horizon; a run fails on NaN/inf or |state| &gt; 3.4e38 (float32 overflow).
-Grid: a in [0,80], b in [0,1], c in [-40,80], 21 points each.</p>
-<table style="border-collapse:collapse">
-<tr><th style="text-align:left;padding:4px 14px 4px 0">param</th><th style="text-align:left;padding:4px 14px 4px 0">lower bound</th><th style="text-align:left;padding:4px 14px 4px 0">upper bound</th></tr>
-<tr><td>a</td><td>0</td><td>80</td></tr><tr><td>b</td><td>0</td><td>1</td></tr><tr><td>c</td><td>-40</td><td>32</td></tr>
+<p class="card">Euler at Kaos defaults, 10000-step horizon; a run fails on NaN/inf or
+|state| &gt; 3.4e38 (float32 overflow). Grid: a in [0,80], b in [0,1], c in [-40,80],
+21 points each (9261 runs).</p>
+<table>
+<tr><th>equations</th><th>param</th><th>lower bound</th><th>upper bound</th></tr>
+<tr><td rowspan="3">literal Kaos (<code>c*y</code>) — 4922/9261 stable (53.1%)</td><td>a</td><td>0</td><td>80</td></tr>
+<tr><td>b</td><td>0</td><td>1</td></tr>
+<tr><td>c</td><td>-40</td><td>32</td></tr>
+<tr><td rowspan="3">standard (<code>c*x</code>) — 4235/9261 stable (45.7%)</td><td>a</td><td>32</td><td>80</td></tr>
+<tr><td>b</td><td>0.05</td><td>1</td></tr>
+<tr><td>c</td><td>-40</td><td>40</td></tr>
 </table>
-<p class="card">Stable runs: 4922/9261 (53.1%)<br><br>Kaos default (a=40, b=0.16, c=55): UNSTABLE, diverges at step 233<br>standard variant (c*x) at defaults: STABLE</p>
+<p class="card">Kaos default (a=40, b=0.16, c=55): literal <code>c*y</code> variant UNSTABLE
+(diverges at step 233); standard <code>c*x</code> variant STABLE.</p>
 </main>
 <script>
-fetch('data/traj.json').then(r => r.json()).then(d => {
-  Plotly.newPlot('plot', [{
+const FIXED = { d: 20, e: 1.833, f: 0.65, t: 0.001 };
+const STEPS = 30000, TRANSIENT = 5000, F32MAX = 3.4e38;
+
+function simulate(a, b, c) {
+  let x = 1, y = 1, z = 1;
+  const xs = [], ys = [], zs = [];
+  for (let i = 0; i < STEPS; i++) {
+    x += FIXED.t * (a*(y-x) + b*x*z);
+    y += FIXED.t * (c*x - x*z + FIXED.d*y);
+    z += FIXED.t * (FIXED.e*z + x*y - FIXED.f*x*x);
+    if (!isFinite(x+y+z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > F32MAX)
+      return { ok: false, step: i };
+    if (i >= TRANSIENT) { xs.push(x); ys.push(y); zs.push(z); }
+  }
+  return { ok: true, x: xs, y: ys, z: zs };
+}
+
+const layout = {
+  margin: { l: 0, r: 0, t: 0, b: 0 },
+  scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' } },
+  paper_bgcolor: '#171e30', plot_bgcolor: '#171e30',
+  font: { color: '#e8ecf4' }
+};
+const config = { displayModeBar: false, responsive: true };
+
+function update() {
+  const a = +sA.value, b = +sB.value, c = +sC.value;
+  vA.textContent = a; vB.textContent = b; vC.textContent = c;
+  const r = simulate(a, b, c);
+  const badge = document.getElementById('badge');
+  if (!r.ok) {
+    badge.textContent = 'UNSTABLE — overflow/NaN at step ' + r.step;
+    badge.className = 'bad'; badge.id = 'badge';
+    return;
+  }
+  badge.textContent = 'STABLE (' + r.x.length + ' pts)';
+  badge.className = 'ok'; badge.id = 'badge';
+  Plotly.react('plot', [{
     type: 'scatter3d', mode: 'markers',
-    x: d.x, y: d.y, z: d.z,
-    marker: { size: 1.6, color: d.z, colorscale: 'Viridis', opacity: 0.85 }
-  }], {
-    margin: { l: 0, r: 0, t: 0, b: 0 },
-    scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' } },
-    paper_bgcolor: '#171e30', plot_bgcolor: '#171e30',
-    font: { color: '#e8ecf4' }
-  }, { displayModeBar: false, responsive: true });
-});
+    x: r.x, y: r.y, z: r.z,
+    marker: { size: 1.4, color: r.z, colorscale: 'Viridis', opacity: 0.85 }
+  }], layout, config);
+}
+['sA', 'sB', 'sC'].forEach(id => document.getElementById(id).addEventListener('input', update));
+update();
 </script>
 </body>
 </html>
