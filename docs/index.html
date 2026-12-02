@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kaos-lean — TSUCS2 bounds checking</title>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         margin: 0; background: #0f1420; color: #e8ecf4; }
+  main { max-width: 900px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 1.6rem; } h2 { font-size: 1.15rem; margin-top: 2.2em; color: #9db4ff; }
+  a { color: #7ea6ff; }
+  img { max-width: 100%; border: 1px solid #2a3450; border-radius: 8px; background: #fff; }
+  .card { background: #171e30; border: 1px solid #2a3450; border-radius: 8px; padding: 12px 16px; }
+  #plot { width: 100%; height: 560px; }
+  code { background: #0a0e18; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<main>
+<h1>TSUCS2 — Three-Scroll Unified Chaotic System, formalized in Lean 4</h1>
+<p class="card">
+  Parameters ported from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a>
+  (<code>src/chaos.c</code>) with decidable <strong>bounds checking</strong> in
+  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/KaosLean/TSUCS2.lean"><code>KaosLean/TSUCS2.lean</code></a>
+  (Lean 4 core only): <code>inBounds</code> predicate, boolean <code>check</code>, per-parameter
+  <code>report</code>, and a <code>decide</code>-proved theorem that the default parameters
+  (a=40, b=0.16, c=55, d=20, e=1.833, f=0.65, t=0.001) satisfy the bounds.
+  Full notebook:
+  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/notebooks/TSUCS2_Bounds.ipynb">TSUCS2_Bounds.ipynb</a>.
+</p>
+
+<h2>Interactive attractor (Plotly, rendered in your browser)</h2>
+<div id="plot"></div>
+
+<h2>Static renders (embedded in the notebook)</h2>
+<h3>3D oblique projection, colored by time</h3>
+<img src="img/attractor3d.png" alt="TSUCS2 attractor 3D">
+<h3>2D projections</h3>
+<img src="img/projections2d.png" alt="X-Y, X-Z, Y-Z projections">
+<h3>Time series</h3>
+<img src="img/timeseries.png" alt="time series x y z">
+<h3>Literal Kaos equations vs standard (log|state|)</h3>
+<img src="img/divergence.png" alt="divergence comparison">
+<p class="card">Note: the literal Kaos y-equation <code>y += t*(c*y - x*z + d*y)</code> diverges
+(around step 231); the standard three-scroll unified system uses <code>c*x</code> there, which is
+bounded and produces the attractor above.</p>
+<h3>Parameter bounds chart (green = allowed range, dot = default)</h3>
+<img src="img/boundschart.png" alt="parameter bounds chart">
+</main>
+<script>
+fetch('data/traj.json').then(r => r.json()).then(d => {
+  Plotly.newPlot('plot', [{
+    type: 'scatter3d', mode: 'markers',
+    x: d.x, y: d.y, z: d.z,
+    marker: { size: 1.6, color: d.z, colorscale: 'Viridis', opacity: 0.85 }
+  }], {
+    margin: { l: 0, r: 0, t: 0, b: 0 },
+    scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' } },
+    paper_bgcolor: '#171e30', plot_bgcolor: '#171e30',
+    font: { color: '#e8ecf4' }
+  }, { displayModeBar: false, responsive: true });
+});
+</script>
+</body>
+</html>

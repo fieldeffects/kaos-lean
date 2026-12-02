@@ -17,6 +17,13 @@ Lean 4 formalization of dynamical systems from the [Kaos](https://github.com/fie
   divergence comparison, and a parameter bounds chart. Images are baked into
   the notebook, so they render in the browser preview on GitHub.
 
+## Preview page
+
+`docs/` is a self-contained static page (attractor images + interactive Plotly 3D
+scatter) ready for GitHub Pages. Enable it in **Settings → Pages → Deploy from a
+branch → `main` → `/docs`**; it will be served at
+`https://fieldeffects.github.io/kaos-lean/`.
+
 ## Build
 
 ```sh
