@@ -1,0 +1,28 @@
+# kaos-lean
+
+Lean 4 formalization of dynamical systems from the [Kaos](https://github.com/fieldeffects/kaos) repo.
+
+## Contents
+
+- `KaosLean/TSUCS2.lean` — Three-Scroll Unified Chaotic System (TSUCS2) parameters
+  (ported from `src/chaos.c` in Kaos) with decidable bounds checking:
+  a `TSUCS2Params.inBounds` predicate, a boolean `check`, a per-parameter
+  `report`, and a `decide`-verified theorem that the default parameters
+  satisfy the bounds. Dependency-free (Lean 4 core only; parameters are
+  modeled over `ℚ` so the C decimal literals are exact and checks decidable).
+- `notebooks/TSUCS2_Bounds.ipynb` — Jupyter notebook presenting the system,
+  its parameter bounds, and the Lean formalization.
+
+## Build
+
+```sh
+lake build
+```
+
+The pinned toolchain is in `lean-toolchain` (install via [elan](https://lean-lang.org/install/)).
+
+## Notebook
+
+Open `notebooks/TSUCS2_Bounds.ipynb` with Jupyter. The Lean source can be
+executed in the notebook with a Lean 4 kernel (e.g. `ipykernel` + `lean4`),
+or standalone with `lake build` / `lean KaosLean/TSUCS2.lean`.
