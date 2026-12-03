@@ -421,8 +421,16 @@ function updateStrips() {
                          : spec.lo + f * (spec.hi - spec.lo);
       if (simulateCell({ ...base, [p]: v })) { if (lo === null) lo = v; hi = v; }
     }
-    setBand(st.greenB, p, lo, hi);
-    st.lab.textContent = p + ': ' + (lo === null ? 'none stable' : '[' + fmtR(p, lo) + ', ' + fmtR(p, hi) + ']');
+    // green band = live island clipped to the current slider limits, on the scanned scale
+    const e = effRange(p);
+    let blo = lo, bhi = hi;
+    if (lo !== null) {
+      blo = Math.max(lo, e.lo); bhi = Math.min(hi, e.hi);
+      if (blo > bhi) { blo = null; bhi = null; }
+    }
+    setBand(st.greenB, p, blo, bhi);
+    st.lab.textContent = p + ': ' + (lo === null ? 'none stable' : '[' + fmtR(p, lo) + ', ' + fmtR(p, hi) + ']')
+      + ' | limits [' + fmtR(p, e.lo) + ', ' + fmtR(p, e.hi) + ']';
   }
 }
 let stripsTimer = null;
