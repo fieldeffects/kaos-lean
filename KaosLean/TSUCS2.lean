@@ -84,8 +84,8 @@ example : TSUCS2Params.check { TSUCS2Params.default with t := 0 } = false := by
 /-!
 ## Machine-checked certificates for the empirically reported stability ranges
 
-The stability ranges reported in `notebooks/TSUCS2_Bounds.ipynb` and on the
-Pages site were found numerically (Euler, 10000-step horizon, failure =
+The stability ranges reported on the Pages site
+(`docs/index.html`) were found numerically (Euler, 10000-step horizon, failure =
 NaN/inf or |state| > 3.4e38, emulating the C `float`). Here they are encoded
 over `ℚ` (outward-rounded) and the Kaos default parameters are certified
 by `decide` to lie inside the standard-variant ranges and outside the
