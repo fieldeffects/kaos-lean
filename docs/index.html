@@ -259,13 +259,14 @@ function applyCond() {
   badge.textContent = 'computing…';
   setTimeout(() => {
     const [X, lo, hi] = condInputs();
+    setSliderLimits(X, lo, hi);
     const base = sliderParams();
     const xgrid = [];
     for (let i = 0; i <= 10; i++) {
       const f = i / 10;
       xgrid.push(lo + f * (hi - lo));
     }
-    const applied = [];
+    const applied = [X + ': [' + lo + ', ' + hi + ']'];
     for (const [Q, qspec] of Object.entries(CUR.params)) {
       if (Q === X) continue;
       const e = effRange(Q);
