@@ -42,7 +42,7 @@
 <main>
 <h1>kaos-lean — attractor explorer</h1>
 <p class="card">
-  All dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a> (23 of them)
+  All dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a> (24 of them)
   with Lean 4 <strong>bounds checking</strong> in
   <a href="https://github.com/fieldeffects/kaos-lean/blob/main/KaosLean/TSUCS2.lean"><code>KaosLean/TSUCS2.lean</code></a>.
   Pick an attractor below — sliders, 3D plot, stability heatmap and the certified-range map are
@@ -122,11 +122,22 @@ let CUR = ATTRACTORS[0];
 
 const EFF = {};   // effective (possibly safe-limited) range per parameter
 function effRange(name) { return EFF[name] || CUR.params[name]; }
+// position (0..1000) of v on a log slider spanning [lo, hi]; degenerate or
+// non-positive ranges map to the low end so the slider never becomes NaN
+function logSliderPos(lo, hi, v) {
+  if (!(lo > 0) || !(hi > lo)) return 0;
+  const c = Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo;
+  return Math.round(1000 * (Math.log10(c) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)));
+}
 function paramValue(name) {
   const spec = CUR.params[name];
   const el = $('sl' + name);
   const e = effRange(name);
-  if (spec.log) return 10 ** (Math.log10(e.lo) + (+el.value) / 1000 * (Math.log10(e.hi) - Math.log10(e.lo)));
+  if (spec.log) {
+    if (!(e.lo > 0)) return spec.def;
+    if (!(e.hi > e.lo)) return e.lo;
+    return 10 ** (Math.log10(e.lo) + (+el.value) / 1000 * (Math.log10(e.hi) - Math.log10(e.lo)));
+  }
   return +el.value;
 }
 function sliderParams() {
@@ -170,7 +181,7 @@ function buildSliders() {
     const input = document.createElement('input');
     input.type = 'range'; input.id = 'sl' + name;
     if (spec.log) { input.min = 0; input.max = 1000; input.step = 1;
-      input.value = Math.round(1000 * (Math.log10(spec.def) - Math.log10(EFF[name].lo)) / (Math.log10(EFF[name].hi) - Math.log10(EFF[name].lo)));
+      input.value = logSliderPos(EFF[name].lo, EFF[name].hi, spec.def);
     } else { input.min = EFF[name].lo; input.max = EFF[name].hi; input.step = 'any'; input.value = spec.def; }
     const val = document.createElement('span');
     val.className = 'val'; val.id = 'vl' + name;
@@ -234,12 +245,17 @@ function buildAxisSelects() {
 
 /* ---- apply safe limits: fix range of X, rewrite slider limits for the rest ---- */
 function midOf(name, lo, hi) {
-  return CUR.params[name].log ? Math.sqrt(lo * hi) : (lo + hi) / 2;
+  return (CUR.params[name].log && lo > 0 && hi > 0) ? Math.sqrt(lo * hi) : (lo + hi) / 2;
 }
 function condInputs() {
   const X = $('selCond').value;
+  const spec = CUR.params[X];
   let lo = +$('condLo').value, hi = +$('condHi').value;
+  if (!Number.isFinite(lo)) lo = spec.lo;
+  if (!Number.isFinite(hi)) hi = spec.hi;
   if (lo > hi) [lo, hi] = [hi, lo];
+  lo = Math.max(spec.lo, Math.min(spec.hi, lo));
+  hi = Math.max(spec.lo, Math.min(spec.hi, hi));
   return [X, lo, hi];
 }
 function setSliderLimits(name, lo, hi) {
@@ -248,9 +264,9 @@ function setSliderLimits(name, lo, hi) {
   const spec = CUR.params[name];
   const input = $('sl' + name);
   const cur = paramValue(name);
-  const clamped = Math.min(hi, Math.max(lo, cur));
+  const clamped = Number.isFinite(cur) ? Math.min(hi, Math.max(lo, cur)) : spec.def;
   if (spec.log) {
-    input.value = Math.round(1000 * (Math.log10(clamped) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)));
+    input.value = logSliderPos(lo, hi, clamped);
   } else {
     input.min = lo; input.max = hi; input.value = clamped;
   }
@@ -258,10 +274,10 @@ function setSliderLimits(name, lo, hi) {
 function setSliderValue(name, v) {
   const spec = CUR.params[name];
   const e = effRange(name);
-  const clamped = Math.min(e.hi, Math.max(e.lo, v));
+  const clamped = Number.isFinite(v) ? Math.min(e.hi, Math.max(e.lo, v)) : spec.def;
   const input = $('sl' + name);
   if (spec.log) {
-    input.value = Math.round(1000 * (Math.log10(clamped) - Math.log10(e.lo)) / (Math.log10(e.hi) - Math.log10(e.lo)));
+    input.value = logSliderPos(e.lo, e.hi, clamped);
   } else {
     input.value = clamped;
   }
@@ -287,7 +303,9 @@ function applyCond() {
     const applied = [X + ': [' + lo + ', ' + hi + ']'];
     for (const [Q, qspec] of Object.entries(CUR.params)) {
       if (Q === X) continue;
-      const e = effRange(Q);
+      // scan Q over its full scanned range, so the result depends only on X
+      // and its range — not on previously applied slider limits
+      const e = CUR.params[Q];
       const qgrid = [];
       for (let i = 0; i <= 40; i++) {
         const f = i / 40;
@@ -302,6 +320,7 @@ function applyCond() {
         setSliderValue(Q, midOf(Q, s0, s1));
         applied.push(Q + ': [' + fmt(s0) + ', ' + fmt(s1) + ']');
       } else {
+        setSliderLimits(Q, qspec.lo, qspec.hi);
         setSliderValue(Q, qspec.def);
         applied.push(Q + ': none (reset to default)');
       }
@@ -381,6 +400,7 @@ function update() {
   if (!r.ok) {
     badge.textContent = 'UNSTABLE — overflow/NaN at step ' + r.step;
     badge.className = 'bad';
+    Plotly.react('plot', [], plotLayout, plotConfig);
     return;
   }
   badge.textContent = 'STABLE (' + r.x.length + ' pts)';
@@ -545,7 +565,7 @@ fetch('data/sweeps.json').then(r => r.json()).then(sw => {
     }
   }
   buildAll();
-});
+}).catch(() => { SW = null; buildAll(); });
 </script>
 </body>
 </html>
