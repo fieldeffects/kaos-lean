@@ -63,10 +63,10 @@ Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
 <div id="certSection">
 <h2>Combined map of certified stability ranges (machine-checked in Lean)</h2>
 <p class="card">One strip per parameter, normalized to its scanned range (log-scale params
-log-normalized). Green band = certified safe range from the 1D sweeps at defaults
-(<code>decide</code>-proved to contain the Kaos defaults in <code>KaosLean/TSUCS2.lean</code> /
-<code>KaosLean/Lorenz.lean</code>); red band = literal-variant ranges; white diamond = current
-slider value (moves as you drag). Row labels show the certified range in real units.</p>
+log-normalized). Green band = <strong>certified</strong> safe range from the 1D sweeps at defaults
+(<code>decide</code>-proved in <code>KaosLean/</code> — static by nature); orange band = <strong>live</strong>
+1D sweep recomputed at your current slider values; red band = literal-variant ranges; white diamond =
+current slider value. Row labels show the certified range in real units.</p>
 <div id="certmap"></div>
 </div>
 
@@ -215,7 +215,7 @@ function buildSliders() {
     } else { input.min = spec.lo; input.max = spec.hi; input.step = spec.step; input.value = spec.def; }
     const val = document.createElement('span');
     val.className = 'val'; val.id = 'vl' + name;
-    input.addEventListener('input', () => { update(); drawHeatDebounced(); drawCertMap(); });
+    input.addEventListener('input', () => { update(); drawHeatDebounced(); drawCertMapDebounced(); });
     row.appendChild(label); row.appendChild(input); row.appendChild(val);
     box.appendChild(row);
   }
@@ -232,7 +232,7 @@ function buildVariantSelect() {
     sel.appendChild(o);
   }
   sel.value = CUR.defaultVariant;
-  sel.onchange = () => { update(); drawHeat(); drawCurveIf(); };
+  sel.onchange = () => { update(); drawHeat(); drawCertMap(); drawCurveIf(); };
 }
 
 function buildAxisSelects() {
@@ -338,6 +338,8 @@ function drawHeat() {
   }, 30);
 }
 function drawHeatDebounced() { clearTimeout(heatTimer); heatTimer = setTimeout(drawHeat, 400); }
+let certTimer = null;
+function drawCertMapDebounced() { clearTimeout(certTimer); certTimer = setTimeout(drawCertMap, 400); }
 
 /* ---- certified-range map (only for attractors with cert data) ---- */
 function drawCertMap() {
@@ -359,7 +361,18 @@ function drawCertMap() {
     const [sLo, sHi, lLo, lHi] = CUR.cert[p];
     traces.push({ x: [0, 1], y: [y, y], mode: 'lines', line: { color: '#2a3450', width: 8 }, hoverinfo: 'skip', showlegend: false });
     traces.push({ x: [norm(p, sLo), norm(p, sHi)], y: [y, y], mode: 'lines',
-                  line: { color: '#22c55e', width: 8 }, name: i === 0 ? 'certified safe (Lean-proved)' : undefined, showlegend: i === 0 });
+                  line: { color: '#22c55e', width: 8 }, name: i === 0 ? 'certified safe (Lean-proved, at defaults)' : undefined, showlegend: i === 0 });
+    // live 1D sweep at current slider values (coarse grid, same failure criterion)
+    const spec = CUR.params[p], base = cur, n = 41;
+    let lo = null, hi = null;
+    for (let k = 0; k < n; k++) {
+      const f = k / (n - 1);
+      const v = spec.log ? 10 ** (Math.log10(spec.lo) + f * (Math.log10(spec.hi) - Math.log10(spec.lo)))
+                         : spec.lo + f * (spec.hi - spec.lo);
+      if (simulateCell({ ...base, [p]: v })) { if (lo === null) lo = v; hi = v; }
+    }
+    if (lo !== null) traces.push({ x: [norm(p, lo), norm(p, hi)], y: [y, y], mode: 'lines',
+                  line: { color: '#f59e0b', width: 4 }, name: i === 0 ? 'live sweep (current sliders)' : undefined, showlegend: i === 0 });
     if (lLo !== null) traces.push({ x: [norm(p, lLo), norm(p, lHi)], y: [y, y], mode: 'lines',
                   line: { color: '#ef4444', width: 8 }, name: i === 0 ? 'literal variant ranges' : undefined, showlegend: i === 0 });
     traces.push({ x: [norm(p, cur[p])], y: [y], mode: 'markers',
