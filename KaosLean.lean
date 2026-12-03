@@ -1,4 +1,5 @@
 import KaosLean.TSUCS2
+import KaosLean.InvariantBox
 import KaosLean.Lorenz
 import KaosLean.Roessler
 import KaosLean.Hopf
