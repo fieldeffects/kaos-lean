@@ -216,7 +216,7 @@ function buildSliders() {
     } else { input.min = spec.lo; input.max = spec.hi; input.step = spec.step; input.value = spec.def; }
     const val = document.createElement('span');
     val.className = 'val'; val.id = 'vl' + name;
-    input.addEventListener('input', () => { update(); drawHeatDebounced(); updateStrips(); });
+    input.addEventListener('input', () => { update(); drawHeatDebounced(); updateStripsDebounced(); });
     row.appendChild(label); row.appendChild(input); row.appendChild(val);
     box.appendChild(row);
     const srow = document.createElement('div');
@@ -224,14 +224,14 @@ function buildSliders() {
     srow.appendChild(document.createElement('div'));
     const strip = document.createElement('div');
     strip.className = 'strip';
-    const certB = document.createElement('div'); certB.className = 'band cert';
+    const greenB = document.createElement('div'); greenB.className = 'band cert';
     const litB = document.createElement('div'); litB.className = 'band lit'; litB.style.display = 'none';
-    strip.appendChild(certB); strip.appendChild(litB);
+    strip.appendChild(greenB); strip.appendChild(litB);
     const lab = document.createElement('div');
     lab.className = 'strip-label';
     srow.appendChild(strip); srow.appendChild(lab);
     box.appendChild(srow);
-    STRIPS[name] = { certB, litB, lab, spec };
+    STRIPS[name] = { greenB, litB, lab, spec };
   }
 }
 
@@ -369,14 +369,27 @@ function setBand(el, p, lo, hi) {
 }
 function updateStrips() {
   if (!CUR.cert) return;
+  const base = sliderParams();
   const fmtR = (p, v) => CUR.params[p].log ? v.toExponential(1) : String(Math.round(v * 1000) / 1000);
   for (const [p, st] of Object.entries(STRIPS)) {
-    const [sLo, sHi, lLo, lHi] = CUR.cert[p];
-    setBand(st.certB, p, sLo, sHi);
+    const [, , lLo, lHi] = CUR.cert[p];
     setBand(st.litB, p, lLo, lHi);
-    st.lab.textContent = p + ': [' + fmtR(p, sLo) + ', ' + fmtR(p, sHi) + ']';
+    // green band: stability island for p at the CURRENT slider values of all other
+    // parameters (at the Kaos defaults this coincides with the Lean-certified range)
+    const spec = st.spec, n = 41;
+    let lo = null, hi = null;
+    for (let k = 0; k < n; k++) {
+      const f = k / (n - 1);
+      const v = spec.log ? 10 ** (Math.log10(spec.lo) + f * (Math.log10(spec.hi) - Math.log10(spec.lo)))
+                         : spec.lo + f * (spec.hi - spec.lo);
+      if (simulateCell({ ...base, [p]: v })) { if (lo === null) lo = v; hi = v; }
+    }
+    setBand(st.greenB, p, lo, hi);
+    st.lab.textContent = p + ': ' + (lo === null ? 'none stable' : '[' + fmtR(p, lo) + ', ' + fmtR(p, hi) + ']');
   }
 }
+let stripsTimer = null;
+function updateStripsDebounced() { clearTimeout(stripsTimer); stripsTimer = setTimeout(updateStrips, 400); }
 
 /* ---- TSUCS2-specific extras (bounds table + 1D sweep curves) ---- */
 let SW = null;
