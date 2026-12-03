@@ -171,7 +171,7 @@ function buildSliders() {
     input.type = 'range'; input.id = 'sl' + name;
     if (spec.log) { input.min = 0; input.max = 1000; input.step = 1;
       input.value = Math.round(1000 * (Math.log10(spec.def) - Math.log10(EFF[name].lo)) / (Math.log10(EFF[name].hi) - Math.log10(EFF[name].lo)));
-    } else { input.min = EFF[name].lo; input.max = EFF[name].hi; input.step = spec.step; input.value = spec.def; }
+    } else { input.min = EFF[name].lo; input.max = EFF[name].hi; input.step = 'any'; input.value = spec.def; }
     const val = document.createElement('span');
     val.className = 'val'; val.id = 'vl' + name;
     input.addEventListener('input', () => { update(); drawHeatDebounced(); updateStripsDebounced(); });
@@ -279,7 +279,8 @@ function applyCond() {
     const xgrid = [];
     for (let i = 0; i <= 10; i++) {
       const f = i / 10;
-      xgrid.push(lo + f * (hi - lo));
+      xgrid.push(xspec.log ? 10 ** (Math.log10(lo) + f * (Math.log10(hi) - Math.log10(lo)))
+                           : lo + f * (hi - lo));
     }
     const applied = [X + ': [' + lo + ', ' + hi + ']'];
     for (const [Q, qspec] of Object.entries(CUR.params)) {
