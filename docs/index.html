@@ -42,7 +42,7 @@
 <main>
 <h1>kaos-lean — attractor explorer</h1>
 <p class="card">
-  Dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a>
+  All dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a> (23 of them)
   with Lean 4 <strong>bounds checking</strong> in
   <a href="https://github.com/fieldeffects/kaos-lean/blob/main/KaosLean/TSUCS2.lean"><code>KaosLean/TSUCS2.lean</code></a>.
   Pick an attractor below — sliders, 3D plot, stability heatmap and the certified-range map are
@@ -96,6 +96,7 @@ criterion), all other parameters held at the Kaos defaults. Green = stable, red 
 </div>
 </main>
 
+<script src="data/attractors.js"></script>
 <script>
 "use strict";
 const F32MAX = 3.4e38;
@@ -103,68 +104,6 @@ const F32MAX = 3.4e38;
 /* ================= attractor registry =================
    Add a new system from the Kaos repo here: parameters with slider ranges,
    initial state, Euler step, and optional variants / certified ranges. */
-const ATTRACTORS = [
-  {
-    id: 'tsucs2',
-    label: 'TSUCS2 — Three-Scroll Unified Chaotic System',
-    note: 'Literal Kaos y-equation uses c*y (diverges ~step 231); the standard variant uses c*x.',
-    state: { x: 1, y: 1, z: 1 },
-    horizon: 30000, transient: 5000, heatSteps: 10000,
-    params: {
-      a: { lo: 0, hi: 100, step: 0.5, def: 40 },
-      b: { lo: 0, hi: 2, step: 0.01, def: 0.16 },
-      c: { lo: -60, hi: 100, step: 0.8, def: 55 },
-      d: { lo: -40, hi: 60, step: 0.5, def: 20 },
-      e: { lo: -10, hi: 10, step: 0.1, def: 1.833 },
-      f: { lo: 0, hi: 2, step: 0.01, def: 0.65 },
-      t: { lo: 1e-4, hi: 1e-2, step: null, def: 0.001, log: true }
-    },
-    variants: {
-      standard: { label: 'standard (c*x)',
-        step: (p, x, y, z) => [x + p.t*(p.a*(y-x) + p.b*x*z),
-                               y + p.t*(p.c*x - x*z + p.d*y),
-                               z + p.t*(p.e*z + x*y - p.f*x*x)] },
-      literal:  { label: 'literal Kaos (c*y)',
-        step: (p, x, y, z) => [x + p.t*(p.a*(y-x) + p.b*x*z),
-                               y + p.t*(p.c*y - x*z + p.d*y),
-                               z + p.t*(p.e*z + x*y - p.f*x*x)] }
-    },
-    defaultVariant: 'standard',
-    cert: { // certified safe ranges per param: [standardLo, standardHi, literalLo, literalHi]
-      a: [32.5, 100, null, null], b: [0.01, 1.27, null, null],
-      c: [-60, 86.4, -60, 4], d: [-40, 25, -40, -30.5],
-      e: [-10, 6.8, null, null], f: [0.52, 0.73, null, null],
-      t: [1e-4, 0.009, null, null]
-    },
-    sweeps: true
-  },
-  {
-    id: 'lorenz',
-    label: 'Lorenz',
-    note: 'From src/chaos.c lorenz_init/iterate (delta = 1).',
-    state: { x: 0.1, y: 0, z: 0 },
-    horizon: 30000, transient: 5000, heatSteps: 10000,
-    params: {
-      a: { lo: 1, hi: 30, step: 0.1, def: 10 },
-      b: { lo: 1, hi: 60, step: 0.1, def: 28 },
-      c: { lo: 0.5, hi: 5, step: 0.01, def: 8/3 },
-      t: { lo: 1e-4, hi: 5e-2, step: null, def: 0.01, log: true },
-      delta: { lo: 0.1, hi: 2, step: 0.01, def: 1 }
-    },
-    variants: {
-      standard: { label: 'lorenz',
-        step: (p, x, y, z) => [x + p.t*p.a*(y-x)*p.delta,
-                               y + p.t*(x*(p.b-z)-y)*p.delta,
-                               z + p.t*(x*y - p.c*z)*p.delta] }
-    },
-    defaultVariant: 'standard',
-    cert: { // certified safe ranges per param (Lean: lorenzSafeRanges, decide-proved)
-      a: [1, 30, null, null], b: [1, 60, null, null], c: [0.5, 5, null, null],
-      delta: [0.1, 2, null, null], t: [1e-4, 0.05, null, null]
-    },
-    sweeps: false
-  }
-];
 
 /* ================= generic core UI ================= */
 const $ = id => document.getElementById(id);
@@ -269,15 +208,16 @@ function currentStep() {
 
 function simulate(p, steps, transient) {
   const step = currentStep();
-  let { x, y, z } = CUR.state;
-  const xs = [], ys = [], zs = [];
+  let s = CUR.state.slice();
+  const cols = [[], [], []];
   for (let i = 0; i < steps; i++) {
-    [x, y, z] = step(p, x, y, z);
-    if (!isFinite(x + y + z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > F32MAX)
+    s = step(p, ...s);
+    const m = Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2] || 0));
+    if (!isFinite(s[0] + s[1] + (s[2] || 0)) || m > F32MAX)
       return { ok: false, step: i };
-    if (i >= transient) { xs.push(x); ys.push(y); zs.push(z); }
+    if (i >= transient) { cols[0].push(s[0]); cols[1].push(s[1]); cols[2].push(s[2] || 0); }
   }
-  return { ok: true, x: xs, y: ys, z: zs };
+  return { ok: true, x: cols[0], y: cols[1], z: cols[2] };
 }
 
 function fmtVal(name, v) {
@@ -323,10 +263,11 @@ function axisGrid(name) {
 }
 function simulateCell(p) {
   const step = currentStep();
-  let { x, y, z } = CUR.state;
+  let s = CUR.state.slice();
   for (let i = 0; i < CUR.heatSteps; i++) {
-    [x, y, z] = step(p, x, y, z);
-    if (!isFinite(x + y + z) || Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) > F32MAX) return 0;
+    s = step(p, ...s);
+    const m = Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2] || 0));
+    if (!isFinite(s[0] + s[1] + (s[2] || 0)) || m > F32MAX) return 0;
   }
   return 1;
 }
