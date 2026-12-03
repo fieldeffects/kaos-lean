@@ -153,9 +153,7 @@ function buildAttractorSelect() {
 const STRIPS = {};
 const SLABELS = {};
 function caption(name) {
-  const spec = CUR.params[name];
-  const e = effRange(name);
-  return name + ' (' + e.lo + '–' + e.hi + (spec.log ? ', log' : '') + ')';
+  return name;
 }
 function buildSliders() {
   const box = $('sliders');
