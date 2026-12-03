@@ -151,6 +151,12 @@ function buildAttractorSelect() {
 }
 
 const STRIPS = {};
+const SLABELS = {};
+function caption(name) {
+  const spec = CUR.params[name];
+  const e = effRange(name);
+  return name + ' (' + e.lo + '–' + e.hi + (spec.log ? ', log' : '') + ')';
+}
 function buildSliders() {
   const box = $('sliders');
   box.innerHTML = '';
@@ -161,8 +167,8 @@ function buildSliders() {
     const row = document.createElement('div');
     row.className = 'slider-row';
     const label = document.createElement('label');
-    const logNote = spec.log ? ' (log)' : '';
-    label.textContent = name + ' (' + spec.lo + '–' + spec.hi + logNote + ')';
+    label.textContent = caption(name);
+    SLABELS[name] = label;
     const input = document.createElement('input');
     input.type = 'range'; input.id = 'sl' + name;
     if (spec.log) { input.min = 0; input.max = 1000; input.step = 1;
@@ -237,6 +243,7 @@ function condInputs() {
 }
 function setSliderLimits(name, lo, hi) {
   EFF[name] = { lo, hi };
+  if (SLABELS[name]) SLABELS[name].textContent = caption(name);
   const spec = CUR.params[name];
   const input = $('sl' + name);
   const cur = paramValue(name);
