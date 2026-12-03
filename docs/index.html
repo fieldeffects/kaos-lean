@@ -68,6 +68,18 @@ Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
 <p>Status: <span id="heatBadge" class="ok">—</span></p>
 <div id="heat"></div>
 
+<h2>Conditional safe ranges — “given a range for one parameter, what is forever-safe for the others”</h2>
+<p class="card">Choose a parameter X and a range [lo, hi] for it. For every other parameter Q the page
+computes the range of Q that stays free of overflow/NaN for <strong>every</strong> X-value in [lo, hi]
+(all other parameters at current slider values; 41×11 grid, 10000-step horizon, same float32 criterion).
+Empirical (effectively forever at this horizon); the Lean certificates in <code>KaosLean/</code> cover the
+Kaos defaults.</p>
+<div class="slider-row"><label for="selCond">fix range of</label><select id="selCond"></select>
+  <input id="condLo" type="number" step="any" style="width:90px"> …
+  <input id="condHi" type="number" step="any" style="width:90px"></div>
+<p>Status: <span id="condBadge" class="ok">—</span></p>
+<table id="condTable"><tr><th>parameter</th><th>safe range given the chosen interval</th></tr></table>
+
 <div id="tsucs2Extras">
 <h2>Numerical stability bounds (a, b, c) — no overflow / NaN</h2>
 <p class="card">Euler at Kaos defaults, 10000-step horizon; a run fails on NaN/inf or
@@ -200,6 +212,56 @@ function buildAxisSelects() {
   }
   $('selX').value = names[Math.min(2, names.length - 1)];
   $('selY').value = names[0];
+  const sc = $('selCond');
+  sc.innerHTML = '';
+  for (const n of names) { const o = document.createElement('option'); o.value = n; o.textContent = n; sc.appendChild(o); }
+  sc.value = names[0];
+  const spec0 = CUR.params[names[0]];
+  $('condLo').value = spec0.lo;
+  $('condHi').value = spec0.hi;
+  sc.onchange = () => { const s = CUR.params[sc.value]; $('condLo').value = s.lo; $('condHi').value = s.hi; drawCond(); };
+  $('condLo').onchange = drawCond;
+  $('condHi').onchange = drawCond;
+}
+
+/* ---- conditional safe ranges: fix range of X, safe ranges of all others ---- */
+function drawCond() {
+  const badge = $('condBadge');
+  badge.textContent = 'computing…'; badge.className = 'ok';
+  setTimeout(() => {
+    const X = $('selCond').value;
+    let lo = +$('condLo').value, hi = +$('condHi').value;
+    if (lo > hi) [lo, hi] = [hi, lo];
+    const xspec = CUR.params[X];
+    const xgrid = [];
+    for (let i = 0; i <= 10; i++) {
+      const f = i / 10;
+      xgrid.push(xspec.log ? 10 ** (Math.log10(xspec.lo) + f * (Math.log10(xspec.hi) - Math.log10(xspec.lo)))
+                            : lo + f * (hi - lo));
+    }
+    const base = sliderParams();
+    const table = $('condTable');
+    table.innerHTML = '<tr><th>parameter</th><th>safe range given ' + X + ' ∈ [' + lo + ', ' + hi + ']</th></tr>';
+    let rows = 0;
+    for (const [Q, qspec] of Object.entries(CUR.params)) {
+      if (Q === X) continue;
+      const qgrid = [];
+      for (let i = 0; i <= 40; i++) {
+        const f = i / 40;
+        qgrid.push(qspec.log ? 10 ** (Math.log10(qspec.lo) + f * (Math.log10(qspec.hi) - Math.log10(qspec.lo)))
+                              : qspec.lo + f * (qspec.hi - qspec.lo));
+      }
+      const safe = qgrid.filter(v => xgrid.every(xv => simulateCell({ ...base, [X]: xv, [Q]: v })));
+      const tr = document.createElement('tr');
+      const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
+      tr.innerHTML = '<td>' + Q + '</td><td>' +
+        (safe.length ? '[' + fmt(safe[0]) + ', ' + fmt(safe[safe.length - 1]) + ']  (' + safe.length + '/41)' : 'none') +
+        '</td>';
+      table.appendChild(tr);
+      rows++;
+    }
+    badge.textContent = 'done (' + rows + ' parameters)';
+  }, 30);
 }
 
 function currentStep() {
@@ -373,6 +435,7 @@ function buildAll() {
   update();
   drawHeat();
   updateStrips();
+  drawCond();
   drawCurveIf();
 }
 
