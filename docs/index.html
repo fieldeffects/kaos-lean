@@ -61,8 +61,8 @@
   <span id="condBadge" class="note"></span></div>
 <p class="note">"Apply safe limits": for the chosen parameter X and range [lo, hi], computes for every other
 parameter Q the range that stays free of overflow/NaN for <strong>every</strong> X in [lo, hi]
-(41x11 grid, 10000-step horizon, other params at current slider values), then sets the slider limits to
-those safe ranges so you can test them in place. Empirical at this horizon; Lean certificates in
+(41x11 grid, 10000-step horizon, other parameters at the Kaos defaults), then sets the slider limits to
+those safe ranges so you can test them in place. The result depends only on the chosen parameter and range. Empirical at this horizon; Lean certificates in
 <code>KaosLean/</code> cover the Kaos defaults.</p>
 <div id="sliders"></div>
 <p class="note">Strip under each slider — stability island for that parameter, normalized to its scanned range: <span style="color:#22c55e">green</span> = Lean-certified range at current slider value, <span style="color:#ef4444">red</span> = literal-variant range.</p>
@@ -260,7 +260,10 @@ function applyCond() {
   setTimeout(() => {
     const [X, lo, hi] = condInputs();
     setSliderLimits(X, lo, hi);
-    const base = sliderParams();
+    // conditional ranges are computed at the Kaos defaults, so Apply depends
+    // only on the chosen parameter and its range — not on current slider positions
+    const base = {};
+    for (const [n, s] of Object.entries(CUR.params)) base[n] = s.def;
     const xgrid = [];
     for (let i = 0; i <= 10; i++) {
       const f = i / 10;
