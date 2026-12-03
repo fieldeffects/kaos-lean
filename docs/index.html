@@ -413,12 +413,12 @@ function updateStrips() {
     setBand(st.litB, p, lLo, lHi);
     // green band: stability island for p at the CURRENT slider values of all other
     // parameters (at the Kaos defaults this coincides with the Lean-certified range)
-    const spec = st.spec, e = effRange(p), n = 41;
+    const spec = st.spec, n = 41;
     let lo = null, hi = null;
     for (let k = 0; k < n; k++) {
       const f = k / (n - 1);
-      const v = spec.log ? 10 ** (Math.log10(e.lo) + f * (Math.log10(e.hi) - Math.log10(e.lo)))
-                         : e.lo + f * (e.hi - e.lo);
+      const v = spec.log ? 10 ** (Math.log10(spec.lo) + f * (Math.log10(spec.hi) - Math.log10(spec.lo)))
+                         : spec.lo + f * (spec.hi - spec.lo);
       if (simulateCell({ ...base, [p]: v })) { if (lo === null) lo = v; hi = v; }
     }
     setBand(st.greenB, p, lo, hi);
