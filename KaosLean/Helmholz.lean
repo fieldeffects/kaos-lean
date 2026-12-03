@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Helmholz — bounds checking and certified stability ranges
@@ -38,15 +38,15 @@ structure HelmholzSafeRanges where
   deriving Repr
 
 def HelmholzSafeRanges.contains (r : HelmholzSafeRanges) (p : HelmholzParams) : Prop :=
-  r.theta.contains p.theta ∧ r.delta.contains p.delta ∧ r.t.contains p.t
+  intervalContainsAll [r.theta, r.delta, r.t] [p.theta, p.delta, p.t]
 
 instance HelmholzSafeRanges.instDecidableContains (r : HelmholzSafeRanges) (p : HelmholzParams) :
     Decidable (r.contains p) := by
-  unfold HelmholzSafeRanges.contains ClosedInterval.contains
+  unfold HelmholzSafeRanges.contains
   infer_instance
 
 def HelmholzSafeRanges.report (r : HelmholzSafeRanges) (p : HelmholzParams) : List (String × Bool) :=
-  [ ("theta", r.theta.containsBool p.theta), ("delta", r.delta.containsBool p.delta), ("t", r.t.containsBool p.t) ]
+  intervalReport ["theta", "delta", "t"] [r.theta, r.delta, r.t] [p.theta, p.delta, p.t]
 
 def helmholzSafeRanges : HelmholzSafeRanges :=
   { theta := ⟨0, 10⟩, delta := ⟨55/100, 2⟩, t := ⟨1/10000, 178/10000⟩ }
@@ -54,8 +54,5 @@ def helmholzSafeRanges : HelmholzSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_helmholzSafeRanges : helmholzSafeRanges.contains HelmholzParams.default := by
   decide
-
-#eval HelmholzParams.default
-#eval helmholzSafeRanges.report HelmholzParams.default
 
 end Kaos

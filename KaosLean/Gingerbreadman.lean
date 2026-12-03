@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Gingerbreadman (map) — bounds checking and certified stability ranges
@@ -32,15 +32,15 @@ structure GingerbreadmanSafeRanges where
   deriving Repr
 
 def GingerbreadmanSafeRanges.contains (r : GingerbreadmanSafeRanges) (p : GingerbreadmanParams) : Prop :=
-  r.t.contains p.t
+  intervalContainsAll [r.t] [p.t]
 
 instance GingerbreadmanSafeRanges.instDecidableContains (r : GingerbreadmanSafeRanges) (p : GingerbreadmanParams) :
     Decidable (r.contains p) := by
-  unfold GingerbreadmanSafeRanges.contains ClosedInterval.contains
+  unfold GingerbreadmanSafeRanges.contains
   infer_instance
 
 def GingerbreadmanSafeRanges.report (r : GingerbreadmanSafeRanges) (p : GingerbreadmanParams) : List (String × Bool) :=
-  [ ("t", r.t.containsBool p.t) ]
+  intervalReport ["t"] [r.t] [p.t]
 
 def gingerbreadmanSafeRanges : GingerbreadmanSafeRanges :=
   { t := ⟨1/10000, 1/10⟩ }
@@ -48,8 +48,5 @@ def gingerbreadmanSafeRanges : GingerbreadmanSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_gingerbreadmanSafeRanges : gingerbreadmanSafeRanges.contains GingerbreadmanParams.default := by
   decide
-
-#eval GingerbreadmanParams.default
-#eval gingerbreadmanSafeRanges.report GingerbreadmanParams.default
 
 end Kaos

@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Halvorsen — bounds checking and certified stability ranges
@@ -35,15 +35,15 @@ structure HalvorsenSafeRanges where
   deriving Repr
 
 def HalvorsenSafeRanges.contains (r : HalvorsenSafeRanges) (p : HalvorsenParams) : Prop :=
-  r.a.contains p.a ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.t] [p.a, p.t]
 
 instance HalvorsenSafeRanges.instDecidableContains (r : HalvorsenSafeRanges) (p : HalvorsenParams) :
     Decidable (r.contains p) := by
-  unfold HalvorsenSafeRanges.contains ClosedInterval.contains
+  unfold HalvorsenSafeRanges.contains
   infer_instance
 
 def HalvorsenSafeRanges.report (r : HalvorsenSafeRanges) (p : HalvorsenParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "t"] [r.a, r.t] [p.a, p.t]
 
 def halvorsenSafeRanges : HalvorsenSafeRanges :=
   { a := ⟨16/10, 4⟩, t := ⟨1/10000, 45/10000⟩ }
@@ -52,8 +52,5 @@ def halvorsenSafeRanges : HalvorsenSafeRanges :=
 (at the 8000-step horizon). -/
 theorem default_outside_halvorsenSafeRanges : ¬ halvorsenSafeRanges.contains HalvorsenParams.default := by
   decide
-
-#eval HalvorsenParams.default
-#eval halvorsenSafeRanges.report HalvorsenParams.default
 
 end Kaos

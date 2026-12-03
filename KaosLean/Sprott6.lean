@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Sprott 6-term — bounds checking and certified stability ranges
@@ -44,15 +44,15 @@ structure Sprott6SafeRanges where
   deriving Repr
 
 def Sprott6SafeRanges.contains (r : Sprott6SafeRanges) (p : Sprott6Params) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.d.contains p.d ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.d, r.t] [p.a, p.b, p.c, p.d, p.t]
 
 instance Sprott6SafeRanges.instDecidableContains (r : Sprott6SafeRanges) (p : Sprott6Params) :
     Decidable (r.contains p) := by
-  unfold Sprott6SafeRanges.contains ClosedInterval.contains
+  unfold Sprott6SafeRanges.contains
   infer_instance
 
 def Sprott6SafeRanges.report (r : Sprott6SafeRanges) (p : Sprott6Params) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("c", r.c.containsBool p.c), ("d", r.d.containsBool p.d), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "d", "t"] [r.a, r.b, r.c, r.d, r.t] [p.a, p.b, p.c, p.d, p.t]
 
 def sprott6SafeRanges : Sprott6SafeRanges :=
   { a := ⟨0, 2⟩, b := ⟨5/100, 2⟩, c := ⟨0, 1⟩, d := ⟨0, 3⟩, t := ⟨1/10000, 1/10⟩ }
@@ -60,8 +60,5 @@ def sprott6SafeRanges : Sprott6SafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_sprott6SafeRanges : sprott6SafeRanges.contains Sprott6Params.default := by
   decide
-
-#eval Sprott6Params.default
-#eval sprott6SafeRanges.report Sprott6Params.default
 
 end Kaos

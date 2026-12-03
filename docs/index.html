@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>kaos-lean — attractor explorer</title>
-<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8" integrity="sha384-cCVCZkAjYNxaYKbM8lsArLznDF/SvMFr1jcZrvOpSTCa0W40ZAdLzHCEulnUa5i7" crossorigin="anonymous"></script>
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
          margin: 0; background: #0f1420; color: #e8ecf4; }
@@ -42,11 +42,11 @@
 <main>
 <h1>kaos-lean — attractor explorer</h1>
 <p class="card">
-  All dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a> (23 of them)
-  with Lean 4 <strong>bounds checking</strong> in
-  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/KaosLean/TSUCS2.lean"><code>KaosLean/TSUCS2.lean</code></a>.
-  Pick an attractor below — sliders, 3D plot, stability heatmap and the certified-range map are
-  generated from its parameter spec. Every system's certified stability ranges are
+  24 of the 25 dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a>
+  (Julia is not ported yet) with Lean 4 <strong>bounds checking</strong> in
+  <a href="https://github.com/fieldeffects/kaos-lean/tree/main/KaosLean"><code>KaosLean/</code></a>
+  (one module per system). Pick an attractor below — sliders, 3D plot, stability heatmap and the
+  certified-range map are generated from its parameter spec. Every system's certified stability ranges are
   <strong>machine-checked</strong> in Lean (<code>decide</code>-proved certificates in
   <code>KaosLean/</code>).
 </p>
@@ -118,6 +118,7 @@ const F32MAX = 3.4e38;
 
 /* ================= generic core UI ================= */
 const $ = id => document.getElementById(id);
+const yieldUI = () => new Promise(r => setTimeout(r, 0));
 let CUR = ATTRACTORS[0];
 
 const EFF = {};   // effective (possibly safe-limited) range per parameter
@@ -266,11 +267,13 @@ function setSliderValue(name, v) {
     input.value = clamped;
   }
 }
-function applyCond() {
+let applyToken = 0;
+async function applyCond() {
+  const tok = ++applyToken;
   const badge = $('condBadge');
   badge.textContent = 'computing…';
-  setTimeout(() => {
-    const [X, lo, hi] = condInputs();
+  const [X, lo, hi] = condInputs();
+  {
     setSliderLimits(X, lo, hi);
     const xspec = CUR.params[X];
     setSliderValue(X, midOf(X, lo, hi));
@@ -287,6 +290,9 @@ function applyCond() {
     const applied = [X + ': [' + lo + ', ' + hi + ']'];
     for (const [Q, qspec] of Object.entries(CUR.params)) {
       if (Q === X) continue;
+      if (tok !== applyToken) return;
+      badge.textContent = 'computing… ' + Q;
+      await yieldUI();
       const e = effRange(Q);
       const qgrid = [];
       for (let i = 0; i <= 40; i++) {
@@ -306,16 +312,24 @@ function applyCond() {
         applied.push(Q + ': none (reset to default)');
       }
     }
+    if (tok !== applyToken) return;
     badge.textContent = 'applied given ' + X + ' in [' + lo + ', ' + hi + '] — ' + applied.join(', ');
     update(); updateStrips(); drawHeat();
-  }, 30);
+  }
 }
-function autoSafe() {
+let autoToken = 0;
+async function autoSafe() {
   // recalculate safe limits at the Kaos defaults for every parameter
+  const tok = ++autoToken;
+  const badge = $('condBadge');
+  const names = Object.keys(CUR.params);
   const base = {};
   for (const [n, s] of Object.entries(CUR.params)) base[n] = s.def;
   const applied = [];
   for (const [Q, qspec] of Object.entries(CUR.params)) {
+    if (tok !== autoToken) return;
+    badge.textContent = 'computing safe limits… ' + (applied.length + 1) + '/' + names.length;
+    await yieldUI();
     const e = CUR.params[Q];
     const qgrid = [];
     for (let i = 0; i <= 40; i++) {
@@ -347,15 +361,20 @@ function currentStep() {
   return CUR.variants[$('selVar').value || CUR.defaultVariant].step;
 }
 
+function stateBad(s) {
+  for (let i = 0; i < s.length; i++) {
+    if (!isFinite(s[i]) || Math.abs(s[i]) > F32MAX) return true;
+  }
+  return false;
+}
+
 function simulate(p, steps, transient) {
   const step = currentStep();
   let s = CUR.state.slice();
   const cols = [[], [], []];
   for (let i = 0; i < steps; i++) {
     s = step(p, ...s);
-    const m = Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2] || 0));
-    if (!isFinite(s[0] + s[1] + (s[2] || 0)) || m > F32MAX)
-      return { ok: false, step: i };
+    if (stateBad(s)) return { ok: false, step: i };
     if (i >= transient) { cols[0].push(s[0]); cols[1].push(s[1]); cols[2].push(s[2] || 0); }
   }
   return { ok: true, x: cols[0], y: cols[1], z: cols[2] };
@@ -385,6 +404,17 @@ function update() {
   }
   badge.textContent = 'STABLE (' + r.x.length + ' pts)';
   badge.className = 'ok';
+  if (CUR.state.length === 2) {
+    Plotly.react('plot', [{
+      type: 'scatter', mode: 'markers', x: r.x, y: r.y,
+      marker: { size: 1.4, color: r.y, colorscale: 'Viridis', opacity: 0.85 }
+    }], {
+      margin: { l: 40, r: 20, t: 20, b: 40 },
+      xaxis: { title: 'x' }, yaxis: { title: 'y' },
+      paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
+    }, plotConfig);
+    return;
+  }
   Plotly.react('plot', [{
     type: 'scatter3d', mode: 'markers', x: r.x, y: r.y, z: r.z,
     marker: { size: 1.4, color: r.z, colorscale: 'Viridis', opacity: 0.85 }
@@ -408,34 +438,40 @@ function simulateCell(p) {
   let s = CUR.state.slice();
   for (let i = 0; i < CUR.heatSteps; i++) {
     s = step(p, ...s);
-    const m = Math.max(Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2] || 0));
-    if (!isFinite(s[0] + s[1] + (s[2] || 0)) || m > F32MAX) return 0;
+    if (stateBad(s)) return 0;
   }
   return 1;
 }
-let heatTimer = null;
-function drawHeat() {
+let heatTimer = null, heatToken = 0;
+async function drawHeat() {
+  const tok = ++heatToken;
   const badge = $('heatBadge');
   badge.textContent = 'computing…'; badge.className = 'ok';
-  setTimeout(() => {
-    const X = $('selX').value, Y = $('selY').value;
-    const base = sliderParams();
-    const gx = axisGrid(X), gy = axisGrid(Y);
-    const z = gy.map(yv => gx.map(xv => simulateCell({ ...base, [X]: xv, [Y]: yv })));
-    const nStable = z.flat().reduce((s, v) => s + v, 0);
-    badge.textContent = nStable + '/' + (gx.length * gy.length) + ' cells stable';
-    Plotly.react('heat', [{
-      type: 'heatmap', x: gx, y: gy, z: z,
-      colorscale: [[0, '#7f1d1d'], [1, '#14532d']], zmin: 0, zmax: 1,
-      colorbar: { tickvals: [0, 1], ticktext: ['overflow/NaN', 'stable'], len: 0.6 }
-    }], {
-      margin: { l: 60, r: 20, t: 30, b: 50 },
-      title: 'stability over ' + X + ' × ' + Y + ' — ' + CUR.label.split(' — ')[0],
-      xaxis: { title: X, type: CUR.params[X].log ? 'log' : 'linear' },
-      yaxis: { title: Y, type: CUR.params[Y].log ? 'log' : 'linear' },
-      paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
-    }, plotConfig);
-  }, 30);
+  const X = $('selX').value, Y = $('selY').value;
+  const base = sliderParams();
+  const gx = axisGrid(X), gy = axisGrid(Y);
+  const z = [];
+  for (let j = 0; j < gy.length; j++) {
+    if (tok !== heatToken) return;
+    const yv = gy[j];
+    z.push(gx.map(xv => simulateCell({ ...base, [X]: xv, [Y]: yv })));
+    badge.textContent = 'computing… ' + (j + 1) + '/' + gy.length;
+    await yieldUI();
+  }
+  if (tok !== heatToken) return;
+  const nStable = z.flat().reduce((s, v) => s + v, 0);
+  badge.textContent = nStable + '/' + (gx.length * gy.length) + ' cells stable';
+  Plotly.react('heat', [{
+    type: 'heatmap', x: gx, y: gy, z: z,
+    colorscale: [[0, '#7f1d1d'], [1, '#14532d']], zmin: 0, zmax: 1,
+    colorbar: { tickvals: [0, 1], ticktext: ['overflow/NaN', 'stable'], len: 0.6 }
+  }], {
+    margin: { l: 60, r: 20, t: 30, b: 50 },
+    title: 'stability over ' + X + ' × ' + Y + ' — ' + CUR.label.split(' — ')[0],
+    xaxis: { title: X, type: CUR.params[X].log ? 'log' : 'linear' },
+    yaxis: { title: Y, type: CUR.params[Y].log ? 'log' : 'linear' },
+    paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
+  }, plotConfig);
 }
 function drawHeatDebounced() { clearTimeout(heatTimer); heatTimer = setTimeout(drawHeat, 400); }
 
@@ -452,11 +488,15 @@ function setBand(el, p, lo, hi) {
   el.style.left = (100 * stripNorm(p, lo)) + '%';
   el.style.width = (100 * (stripNorm(p, hi) - stripNorm(p, lo))) + '%';
 }
-function updateStrips() {
+let stripsToken = 0;
+async function updateStrips() {
+  const tok = ++stripsToken;
   if (!CUR.cert) return;
   const base = sliderParams();
   const fmtR = (p, v) => CUR.params[p].log ? v.toExponential(1) : String(Math.round(v * 1000) / 1000);
   for (const [p, st] of Object.entries(STRIPS)) {
+    if (tok !== stripsToken) return;
+    await yieldUI();
     const [, , lLo, lHi] = CUR.cert[p];
     setBand(st.litB, p, lLo, lHi);
     // green band: stability island for p at the CURRENT slider values of all other
@@ -501,13 +541,14 @@ function drawCurveIf() {
   if (!d) return;
   const xs = d.x.filter((x, i) => d.ok[i]);
   const lo = xs.length ? Math.min(...xs) : null, hi = xs.length ? Math.max(...xs) : null;
+  const gap = lo !== null && d.x.some((x, i) => !d.ok[i] && lo < x && x < hi);
   const shapes = (lo === null) ? [] : [{ type: 'rect', xref: 'x', yref: 'paper',
     x0: lo, x1: hi, y0: 0, y1: 1, fillcolor: 'rgba(60,170,80,0.12)', line: { width: 0 } }];
   Plotly.react('curve', [{
     x: d.x, y: d.ok.map(v => v ? 1 : 0), mode: 'lines', line: { color: '#7ea6ff', shape: 'hv' }
   }], {
     margin: { l: 50, r: 20, t: 30, b: 40 },
-    title: variant + ' — ' + p + (lo === null ? ' (no stable points)' : ' — stable range [' + lo.toPrecision(4) + ', ' + hi.toPrecision(4) + ']'),
+    title: variant + ' — ' + p + (lo === null ? ' (no stable points)' : ' — stable span [' + lo.toPrecision(4) + ', ' + hi.toPrecision(4) + ']' + (gap ? ' (unstable gaps inside)' : '')),
     xaxis: { title: p + (CUR.params[p].log ? ' (log)' : ''), type: CUR.params[p].log ? 'log' : 'linear' },
     yaxis: { title: 'stable (1) / overflow-NaN (0)', range: [-0.1, 1.1], dtick: 1 },
     shapes: shapes,
@@ -515,12 +556,12 @@ function drawCurveIf() {
   }, plotConfig);
 }
 
-function buildAll() {
+async function buildAll() {
   buildSliders();
   buildVariantSelect();
   buildAxisSelects();
   $('tsucs2Extras').style.display = CUR.sweeps ? '' : 'none';
-  autoSafe();
+  await autoSafe();
   update();
   drawHeat();
   updateStrips();

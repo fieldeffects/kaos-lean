@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Duffing (map) — bounds checking and certified stability ranges
@@ -35,15 +35,15 @@ structure DuffingSafeRanges where
   deriving Repr
 
 def DuffingSafeRanges.contains (r : DuffingSafeRanges) (p : DuffingParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b
+  intervalContainsAll [r.a, r.b] [p.a, p.b]
 
 instance DuffingSafeRanges.instDecidableContains (r : DuffingSafeRanges) (p : DuffingParams) :
     Decidable (r.contains p) := by
-  unfold DuffingSafeRanges.contains ClosedInterval.contains
+  unfold DuffingSafeRanges.contains
   infer_instance
 
 def DuffingSafeRanges.report (r : DuffingSafeRanges) (p : DuffingParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b) ]
+  intervalReport ["a", "b"] [r.a, r.b] [p.a, p.b]
 
 def duffingSafeRanges : DuffingSafeRanges :=
   { a := ⟨0, 32/10⟩, b := ⟨0, 1⟩ }
@@ -51,8 +51,5 @@ def duffingSafeRanges : DuffingSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_duffingSafeRanges : duffingSafeRanges.contains DuffingParams.default := by
   decide
-
-#eval DuffingParams.default
-#eval duffingSafeRanges.report DuffingParams.default
 
 end Kaos

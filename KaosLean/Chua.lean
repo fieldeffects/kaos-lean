@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Chua — bounds checking and certified stability ranges
@@ -44,15 +44,15 @@ structure ChuaSafeRanges where
   deriving Repr
 
 def ChuaSafeRanges.contains (r : ChuaSafeRanges) (p : ChuaParams) : Prop :=
-  r.alpha.contains p.alpha ∧ r.beta.contains p.beta ∧ r.ma.contains p.ma ∧ r.mb.contains p.mb ∧ r.t.contains p.t
+  intervalContainsAll [r.alpha, r.beta, r.ma, r.mb, r.t] [p.alpha, p.beta, p.ma, p.mb, p.t]
 
 instance ChuaSafeRanges.instDecidableContains (r : ChuaSafeRanges) (p : ChuaParams) :
     Decidable (r.contains p) := by
-  unfold ChuaSafeRanges.contains ClosedInterval.contains
+  unfold ChuaSafeRanges.contains
   infer_instance
 
 def ChuaSafeRanges.report (r : ChuaSafeRanges) (p : ChuaParams) : List (String × Bool) :=
-  [ ("alpha", r.alpha.containsBool p.alpha), ("beta", r.beta.containsBool p.beta), ("ma", r.ma.containsBool p.ma), ("mb", r.mb.containsBool p.mb), ("t", r.t.containsBool p.t) ]
+  intervalReport ["alpha", "beta", "ma", "mb", "t"] [r.alpha, r.beta, r.ma, r.mb, r.t] [p.alpha, p.beta, p.ma, p.mb, p.t]
 
 def chuaSafeRanges : ChuaSafeRanges :=
   { alpha := ⟨0, 25⟩, beta := ⟨0, 40⟩, ma := ⟨-155/100, -45/100⟩, mb := ⟨-2, 0⟩, t := ⟨1/1000, 2114/10000⟩ }
@@ -60,8 +60,5 @@ def chuaSafeRanges : ChuaSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_chuaSafeRanges : chuaSafeRanges.contains ChuaParams.default := by
   decide
-
-#eval ChuaParams.default
-#eval chuaSafeRanges.report ChuaParams.default
 
 end Kaos

@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Van der Pol — bounds checking and certified stability ranges
@@ -38,15 +38,15 @@ structure VanDerPolSafeRanges where
   deriving Repr
 
 def VanDerPolSafeRanges.contains (r : VanDerPolSafeRanges) (p : VanDerPolParams) : Prop :=
-  r.f.contains p.f ∧ r.m.contains p.m ∧ r.t.contains p.t
+  intervalContainsAll [r.f, r.m, r.t] [p.f, p.m, p.t]
 
 instance VanDerPolSafeRanges.instDecidableContains (r : VanDerPolSafeRanges) (p : VanDerPolParams) :
     Decidable (r.contains p) := by
-  unfold VanDerPolSafeRanges.contains ClosedInterval.contains
+  unfold VanDerPolSafeRanges.contains
   infer_instance
 
 def VanDerPolSafeRanges.report (r : VanDerPolSafeRanges) (p : VanDerPolParams) : List (String × Bool) :=
-  [ ("f", r.f.containsBool p.f), ("m", r.m.containsBool p.m), ("t", r.t.containsBool p.t) ]
+  intervalReport ["f", "m", "t"] [r.f, r.m, r.t] [p.f, p.m, p.t]
 
 def vanDerPolSafeRanges : VanDerPolSafeRanges :=
   { f := ⟨0, 3⟩, m := ⟨0, 3⟩, t := ⟨1/1000, 2512/10000⟩ }
@@ -54,8 +54,5 @@ def vanDerPolSafeRanges : VanDerPolSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_vanDerPolSafeRanges : vanDerPolSafeRanges.contains VanDerPolParams.default := by
   decide
-
-#eval VanDerPolParams.default
-#eval vanDerPolSafeRanges.report VanDerPolParams.default
 
 end Kaos

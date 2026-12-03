@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # TSUCS (literal) — bounds checking and certified stability ranges
@@ -47,15 +47,15 @@ structure TsucsSafeRanges where
   deriving Repr
 
 def TsucsSafeRanges.contains (r : TsucsSafeRanges) (p : TsucsParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.d.contains p.d ∧ r.e.contains p.e ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.d, r.e, r.t] [p.a, p.b, p.c, p.d, p.e, p.t]
 
 instance TsucsSafeRanges.instDecidableContains (r : TsucsSafeRanges) (p : TsucsParams) :
     Decidable (r.contains p) := by
-  unfold TsucsSafeRanges.contains ClosedInterval.contains
+  unfold TsucsSafeRanges.contains
   infer_instance
 
 def TsucsSafeRanges.report (r : TsucsSafeRanges) (p : TsucsParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("c", r.c.containsBool p.c), ("d", r.d.containsBool p.d), ("e", r.e.containsBool p.e), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "d", "e", "t"] [r.a, r.b, r.c, r.d, r.e, r.t] [p.a, p.b, p.c, p.d, p.e, p.t]
 
 def tsucsSafeRanges : TsucsSafeRanges :=
   { a := ⟨34, 62⟩, b := ⟨4/10, 105/100⟩, c := ⟨7, 24⟩, d := ⟨0, 18/10⟩, e := ⟨6/10, 8/10⟩, t := ⟨1/10000, 16/10000⟩ }
@@ -63,8 +63,5 @@ def tsucsSafeRanges : TsucsSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_tsucsSafeRanges : tsucsSafeRanges.contains TsucsParams.default := by
   decide
-
-#eval TsucsParams.default
-#eval tsucsSafeRanges.report TsucsParams.default
 
 end Kaos

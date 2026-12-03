@@ -1,3 +1,5 @@
+import KaosLean.Interval
+
 /-!
 # TSUCS2 parameter bounds checking
 
@@ -77,10 +79,6 @@ example : TSUCS2Params.check { TSUCS2Params.default with a := -1 } = false := by
 example : TSUCS2Params.check { TSUCS2Params.default with t := 0 } = false := by
   decide
 
-#eval TSUCS2Params.default
-#eval TSUCS2Params.check TSUCS2Params.default
-#eval TSUCS2Params.report TSUCS2Params.default
-
 /-!
 ## Machine-checked certificates for the empirically reported stability ranges
 
@@ -91,23 +89,6 @@ over `ℚ` (outward-rounded) and the Kaos default parameters are certified
 by `decide` to lie inside the standard-variant ranges and outside the
 literal-variant ones.
 -/
-
-/-- Closed interval over `ℚ`. -/
-structure ClosedInterval where
-  lo : ℚ
-  hi : ℚ
-  deriving Repr
-
-def ClosedInterval.contains (I : ClosedInterval) (x : ℚ) : Prop :=
-  I.lo ≤ x ∧ x ≤ I.hi
-
-instance ClosedInterval.instDecidableContains (I : ClosedInterval) (x : ℚ) :
-    Decidable (I.contains x) := by
-  unfold ClosedInterval.contains
-  infer_instance
-
-def ClosedInterval.containsBool (I : ClosedInterval) (x : ℚ) : Bool :=
-  decide (I.contains x)
 
 /-- Per-parameter safe ranges. -/
 structure SafeRanges where
@@ -121,25 +102,21 @@ structure SafeRanges where
   deriving Repr
 
 def SafeRanges.contains (r : SafeRanges) (p : TSUCS2Params) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.d.contains p.d ∧
-  r.e.contains p.e ∧ r.f.contains p.f ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.d, r.e, r.f, r.t]
+                      [p.a, p.b, p.c, p.d, p.e, p.f, p.t]
 
 instance SafeRanges.instDecidableContains (r : SafeRanges) (p : TSUCS2Params) :
     Decidable (r.contains p) := by
-  unfold SafeRanges.contains ClosedInterval.contains
+  unfold SafeRanges.contains
   infer_instance
 
 def SafeRanges.containsBool (r : SafeRanges) (p : TSUCS2Params) : Bool :=
   decide (r.contains p)
 
 def SafeRanges.report (r : SafeRanges) (p : TSUCS2Params) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a)
-  , ("b", r.b.containsBool p.b)
-  , ("c", r.c.containsBool p.c)
-  , ("d", r.d.containsBool p.d)
-  , ("e", r.e.containsBool p.e)
-  , ("f", r.f.containsBool p.f)
-  , ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "d", "e", "f", "t"]
+                 [r.a, r.b, r.c, r.d, r.e, r.f, r.t]
+                 [p.a, p.b, p.c, p.d, p.e, p.f, p.t]
 
 /-- Stable ranges reported by the 1D sweeps (201 pts/param, 10000 steps) for the
 standard `c*x` variant, outward-rounded to rationals. -/
@@ -203,10 +180,5 @@ theorem literal_step_y_grows (t c d x y z : ℚ)
 /-- For the Kaos defaults, `c + d = 75 > 0`, the premise of the lemma above. -/
 example : (0 : ℚ) < TSUCS2Params.default.c + TSUCS2Params.default.d := by
   decide
-
-#eval standardSafeRanges.report TSUCS2Params.default
-#eval standardSafeRanges.containsBool TSUCS2Params.default
-#eval literalSafeC.containsBool TSUCS2Params.default.c
-#eval literalSafeD.containsBool TSUCS2Params.default.d
 
 end Kaos

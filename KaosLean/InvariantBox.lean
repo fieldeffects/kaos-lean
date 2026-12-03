@@ -10,9 +10,11 @@ certificates for TSUCS2 (standard `c*x` variant, simultaneous Euler map):
    enclosures are expansive, so naive boxes cannot certify the chaotic regime;
 2. a *positive* finite-horizon certificate (`native_decide`): the default
    parameters keep the trajectory below the float32 overflow threshold for the
-   first 300 Euler steps from (1,1,1).
+   first 300 Euler steps from (1,1,1). Unlike the `decide` proofs, `native_decide`
+   is compiler-trusted evaluation and is not verified by the Lean kernel.
 -/
 
+import KaosLean.TSUCS2
 import Mathlib
 
 namespace Kaos
@@ -205,7 +207,8 @@ theorem box400_not_invariant :
 
 /-- Positive finite-horizon certificate: the default parameters keep the
 simultaneous Euler trajectory from (1,1,1) below the float32 overflow threshold
-(3.4e38) for the first 300 steps — proved by `native_decide`. -/
+(3.4e38) for the first 300 steps — proved by `native_decide`, which is
+compiler-trusted (not kernel-checked, unlike the `decide` certificates). -/
 def F32MAXQ : ℚ := 34 * 10 ^ 37
 
 def boundedAux (p : TSUCS2Params) (s : ℚ × ℚ × ℚ) : Nat → Bool

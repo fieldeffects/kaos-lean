@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Rabinovich-Fabrikant — bounds checking and certified stability ranges
@@ -38,25 +38,22 @@ structure RabinovichFabrikantSafeRanges where
   deriving Repr
 
 def RabinovichFabrikantSafeRanges.contains (r : RabinovichFabrikantSafeRanges) (p : RabinovichFabrikantParams) : Prop :=
-  r.theta.contains p.theta ∧ r.alpha.contains p.alpha ∧ r.t.contains p.t
+  intervalContainsAll [r.theta, r.alpha, r.t] [p.theta, p.alpha, p.t]
 
 instance RabinovichFabrikantSafeRanges.instDecidableContains (r : RabinovichFabrikantSafeRanges) (p : RabinovichFabrikantParams) :
     Decidable (r.contains p) := by
-  unfold RabinovichFabrikantSafeRanges.contains ClosedInterval.contains
+  unfold RabinovichFabrikantSafeRanges.contains
   infer_instance
 
 def RabinovichFabrikantSafeRanges.report (r : RabinovichFabrikantSafeRanges) (p : RabinovichFabrikantParams) : List (String × Bool) :=
-  [ ("theta", r.theta.containsBool p.theta), ("alpha", r.alpha.containsBool p.alpha), ("t", r.t.containsBool p.t) ]
+  intervalReport ["theta", "alpha", "t"] [r.theta, r.alpha, r.t] [p.theta, p.alpha, p.t]
 
 def rabinovichFabrikantSafeRanges : RabinovichFabrikantSafeRanges :=
-  { theta := ⟨0, 4/10⟩, alpha := ⟨1, 0⟩, t := ⟨1/10000, 8/10000⟩ }
+  { theta := ⟨0, 4/10⟩, alpha := ClosedInterval.empty, t := ⟨1/10000, 8/10000⟩ }
 
 /-- Certificate: the Kaos defaults lie OUTSIDE the reported stability ranges
 (at the 8000-step horizon). -/
 theorem default_outside_rabinovichFabrikantSafeRanges : ¬ rabinovichFabrikantSafeRanges.contains RabinovichFabrikantParams.default := by
   decide
-
-#eval RabinovichFabrikantParams.default
-#eval rabinovichFabrikantSafeRanges.report RabinovichFabrikantParams.default
 
 end Kaos

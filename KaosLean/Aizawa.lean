@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Aizawa — bounds checking and certified stability ranges
@@ -50,15 +50,15 @@ structure AizawaSafeRanges where
   deriving Repr
 
 def AizawaSafeRanges.contains (r : AizawaSafeRanges) (p : AizawaParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.d.contains p.d ∧ r.e.contains p.e ∧ r.f.contains p.f ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.d, r.e, r.f, r.t] [p.a, p.b, p.c, p.d, p.e, p.f, p.t]
 
 instance AizawaSafeRanges.instDecidableContains (r : AizawaSafeRanges) (p : AizawaParams) :
     Decidable (r.contains p) := by
-  unfold AizawaSafeRanges.contains ClosedInterval.contains
+  unfold AizawaSafeRanges.contains
   infer_instance
 
 def AizawaSafeRanges.report (r : AizawaSafeRanges) (p : AizawaParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("c", r.c.containsBool p.c), ("d", r.d.containsBool p.d), ("e", r.e.containsBool p.e), ("f", r.f.containsBool p.f), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "d", "e", "f", "t"] [r.a, r.b, r.c, r.d, r.e, r.f, r.t] [p.a, p.b, p.c, p.d, p.e, p.f, p.t]
 
 def aizawaSafeRanges : AizawaSafeRanges :=
   { a := ⟨0, 3⟩, b := ⟨0, 2⟩, c := ⟨0, 2⟩, d := ⟨0, 6⟩, e := ⟨0, 1⟩, f := ⟨0, 1⟩, t := ⟨1/10000, 1/10⟩ }
@@ -66,8 +66,5 @@ def aizawaSafeRanges : AizawaSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_aizawaSafeRanges : aizawaSafeRanges.contains AizawaParams.default := by
   decide
-
-#eval AizawaParams.default
-#eval aizawaSafeRanges.report AizawaParams.default
 
 end Kaos

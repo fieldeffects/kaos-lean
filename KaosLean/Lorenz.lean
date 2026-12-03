@@ -1,3 +1,5 @@
+import KaosLean.Interval
+
 /-!
 # Lorenz parameter bounds checking and certified stability ranges
 
@@ -67,23 +69,18 @@ structure LorenzSafeRanges where
   deriving Repr
 
 def LorenzSafeRanges.contains (r : LorenzSafeRanges) (p : LorenzParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧
-  r.delta.contains p.delta ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.delta, r.t] [p.a, p.b, p.c, p.delta, p.t]
 
 instance LorenzSafeRanges.instDecidableContains (r : LorenzSafeRanges) (p : LorenzParams) :
     Decidable (r.contains p) := by
-  unfold LorenzSafeRanges.contains ClosedInterval.contains
+  unfold LorenzSafeRanges.contains
   infer_instance
 
 def LorenzSafeRanges.containsBool (r : LorenzSafeRanges) (p : LorenzParams) : Bool :=
   decide (r.contains p)
 
 def LorenzSafeRanges.report (r : LorenzSafeRanges) (p : LorenzParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a)
-  , ("b", r.b.containsBool p.b)
-  , ("c", r.c.containsBool p.c)
-  , ("delta", r.delta.containsBool p.delta)
-  , ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "delta", "t"] [r.a, r.b, r.c, r.delta, r.t] [p.a, p.b, p.c, p.delta, p.t]
 
 /-- Stability ranges reported by 1D sweeps (201 pts/param, 10000 Euler steps,
 failure = NaN/inf or |state| > 3.4e38). Lorenz is stable over the whole scanned
@@ -105,10 +102,5 @@ example : LorenzParams.check LorenzParams.default = true := by
 
 example : LorenzParams.check { LorenzParams.default with a := 0 } = false := by
   decide
-
-#eval LorenzParams.default
-#eval LorenzParams.report LorenzParams.default
-#eval lorenzSafeRanges.report LorenzParams.default
-#eval lorenzSafeRanges.containsBool LorenzParams.default
 
 end Kaos

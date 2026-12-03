@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Wang — bounds checking and certified stability ranges
@@ -47,15 +47,15 @@ structure WangSafeRanges where
   deriving Repr
 
 def WangSafeRanges.contains (r : WangSafeRanges) (p : WangParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.d.contains p.d ∧ r.h.contains p.h ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.d, r.h, r.t] [p.a, p.b, p.c, p.d, p.h, p.t]
 
 instance WangSafeRanges.instDecidableContains (r : WangSafeRanges) (p : WangParams) :
     Decidable (r.contains p) := by
-  unfold WangSafeRanges.contains ClosedInterval.contains
+  unfold WangSafeRanges.contains
   infer_instance
 
 def WangSafeRanges.report (r : WangSafeRanges) (p : WangParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("c", r.c.containsBool p.c), ("d", r.d.containsBool p.d), ("h", r.h.containsBool p.h), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "d", "h", "t"] [r.a, r.b, r.c, r.d, r.h, r.t] [p.a, p.b, p.c, p.d, p.h, p.t]
 
 def wangSafeRanges : WangSafeRanges :=
   { a := ⟨17, 40⟩, b := ⟨0, 10⟩, c := ⟨0, 27⟩, d := ⟨0, 6⟩, h := ⟨0, 6⟩, t := ⟨1/10000, 9/1000⟩ }
@@ -63,8 +63,5 @@ def wangSafeRanges : WangSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_wangSafeRanges : wangSafeRanges.contains WangParams.default := by
   decide
-
-#eval WangParams.default
-#eval wangSafeRanges.report WangParams.default
 
 end Kaos

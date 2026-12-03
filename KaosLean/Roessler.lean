@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Rössler — bounds checking and certified stability ranges
@@ -41,15 +41,15 @@ structure RoesslerSafeRanges where
   deriving Repr
 
 def RoesslerSafeRanges.contains (r : RoesslerSafeRanges) (p : RoesslerParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.t] [p.a, p.b, p.c, p.t]
 
 instance RoesslerSafeRanges.instDecidableContains (r : RoesslerSafeRanges) (p : RoesslerParams) :
     Decidable (r.contains p) := by
-  unfold RoesslerSafeRanges.contains ClosedInterval.contains
+  unfold RoesslerSafeRanges.contains
   infer_instance
 
 def RoesslerSafeRanges.report (r : RoesslerSafeRanges) (p : RoesslerParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("c", r.c.containsBool p.c), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "t"] [r.a, r.b, r.c, r.t] [p.a, p.b, p.c, p.t]
 
 def roesslerSafeRanges : RoesslerSafeRanges :=
   { a := ⟨0, 35/100⟩, b := ⟨0, 2⟩, c := ⟨75/100, 15⟩, t := ⟨1/10000, 842/10000⟩ }
@@ -57,8 +57,5 @@ def roesslerSafeRanges : RoesslerSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_roesslerSafeRanges : roesslerSafeRanges.contains RoesslerParams.default := by
   decide
-
-#eval RoesslerParams.default
-#eval roesslerSafeRanges.report RoesslerParams.default
 
 end Kaos

@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Sprott — bounds checking and certified stability ranges
@@ -32,15 +32,15 @@ structure SprottSafeRanges where
   deriving Repr
 
 def SprottSafeRanges.contains (r : SprottSafeRanges) (p : SprottParams) : Prop :=
-  r.t.contains p.t
+  intervalContainsAll [r.t] [p.t]
 
 instance SprottSafeRanges.instDecidableContains (r : SprottSafeRanges) (p : SprottParams) :
     Decidable (r.contains p) := by
-  unfold SprottSafeRanges.contains ClosedInterval.contains
+  unfold SprottSafeRanges.contains
   infer_instance
 
 def SprottSafeRanges.report (r : SprottSafeRanges) (p : SprottParams) : List (String × Bool) :=
-  [ ("t", r.t.containsBool p.t) ]
+  intervalReport ["t"] [r.t] [p.t]
 
 def sprottSafeRanges : SprottSafeRanges :=
   { t := ⟨1/1000, 1779/10000⟩ }
@@ -48,8 +48,5 @@ def sprottSafeRanges : SprottSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_sprottSafeRanges : sprottSafeRanges.contains SprottParams.default := by
   decide
-
-#eval SprottParams.default
-#eval sprottSafeRanges.report SprottParams.default
 
 end Kaos

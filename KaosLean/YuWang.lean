@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Yu-Wang — bounds checking and certified stability ranges
@@ -44,15 +44,15 @@ structure YuWangSafeRanges where
   deriving Repr
 
 def YuWangSafeRanges.contains (r : YuWangSafeRanges) (p : YuWangParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.d.contains p.d ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.d, r.t] [p.a, p.b, p.c, p.d, p.t]
 
 instance YuWangSafeRanges.instDecidableContains (r : YuWangSafeRanges) (p : YuWangParams) :
     Decidable (r.contains p) := by
-  unfold YuWangSafeRanges.contains ClosedInterval.contains
+  unfold YuWangSafeRanges.contains
   infer_instance
 
 def YuWangSafeRanges.report (r : YuWangSafeRanges) (p : YuWangParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("c", r.c.containsBool p.c), ("d", r.d.containsBool p.d), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "d", "t"] [r.a, r.b, r.c, r.d, r.t] [p.a, p.b, p.c, p.d, p.t]
 
 def yuWangSafeRanges : YuWangSafeRanges :=
   { a := ⟨0, 20⟩, b := ⟨0, 60⟩, c := ⟨125/1000, 5⟩, d := ⟨0, 5⟩, t := ⟨1/10000, 36/10000⟩ }
@@ -60,8 +60,5 @@ def yuWangSafeRanges : YuWangSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_yuWangSafeRanges : yuWangSafeRanges.contains YuWangParams.default := by
   decide
-
-#eval YuWangParams.default
-#eval yuWangSafeRanges.report YuWangParams.default
 
 end Kaos

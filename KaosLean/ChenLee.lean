@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Chen-Lee — bounds checking and certified stability ranges
@@ -41,15 +41,15 @@ structure ChenLeeSafeRanges where
   deriving Repr
 
 def ChenLeeSafeRanges.contains (r : ChenLeeSafeRanges) (p : ChenLeeParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.c.contains p.c ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.c, r.t] [p.a, p.b, p.c, p.t]
 
 instance ChenLeeSafeRanges.instDecidableContains (r : ChenLeeSafeRanges) (p : ChenLeeParams) :
     Decidable (r.contains p) := by
-  unfold ChenLeeSafeRanges.contains ClosedInterval.contains
+  unfold ChenLeeSafeRanges.contains
   infer_instance
 
 def ChenLeeSafeRanges.report (r : ChenLeeSafeRanges) (p : ChenLeeParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("c", r.c.containsBool p.c), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "c", "t"] [r.a, r.b, r.c, r.t] [p.a, p.b, p.c, p.t]
 
 def chenLeeSafeRanges : ChenLeeSafeRanges :=
   { a := ⟨375/10, 60⟩, b := ⟨0, 10⟩, c := ⟨0, 33⟩, t := ⟨1/10000, 1/100⟩ }
@@ -57,8 +57,5 @@ def chenLeeSafeRanges : ChenLeeSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_chenLeeSafeRanges : chenLeeSafeRanges.contains ChenLeeParams.default := by
   decide
-
-#eval ChenLeeParams.default
-#eval chenLeeSafeRanges.report ChenLeeParams.default
 
 end Kaos

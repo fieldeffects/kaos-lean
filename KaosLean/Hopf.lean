@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Hopf — bounds checking and certified stability ranges
@@ -35,15 +35,15 @@ structure HopfSafeRanges where
   deriving Repr
 
 def HopfSafeRanges.contains (r : HopfSafeRanges) (p : HopfParams) : Prop :=
-  r.p.contains p.p ∧ r.t.contains p.t
+  intervalContainsAll [r.p, r.t] [p.p, p.t]
 
 instance HopfSafeRanges.instDecidableContains (r : HopfSafeRanges) (p : HopfParams) :
     Decidable (r.contains p) := by
-  unfold HopfSafeRanges.contains ClosedInterval.contains
+  unfold HopfSafeRanges.contains
   infer_instance
 
 def HopfSafeRanges.report (r : HopfSafeRanges) (p : HopfParams) : List (String × Bool) :=
-  [ ("p", r.p.containsBool p.p), ("t", r.t.containsBool p.t) ]
+  intervalReport ["p", "t"] [r.p, r.t] [p.p, p.t]
 
 def hopfSafeRanges : HopfSafeRanges :=
   { p := ⟨-1, 2⟩, t := ⟨1/10000, 1/10⟩ }
@@ -51,8 +51,5 @@ def hopfSafeRanges : HopfSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_hopfSafeRanges : hopfSafeRanges.contains HopfParams.default := by
   decide
-
-#eval HopfParams.default
-#eval hopfSafeRanges.report HopfParams.default
 
 end Kaos

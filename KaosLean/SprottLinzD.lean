@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Sprott-Linz D — bounds checking and certified stability ranges
@@ -35,15 +35,15 @@ structure SprottLinzDSafeRanges where
   deriving Repr
 
 def SprottLinzDSafeRanges.contains (r : SprottLinzDSafeRanges) (p : SprottLinzDParams) : Prop :=
-  r.a.contains p.a ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.t] [p.a, p.t]
 
 instance SprottLinzDSafeRanges.instDecidableContains (r : SprottLinzDSafeRanges) (p : SprottLinzDParams) :
     Decidable (r.contains p) := by
-  unfold SprottLinzDSafeRanges.contains ClosedInterval.contains
+  unfold SprottLinzDSafeRanges.contains
   infer_instance
 
 def SprottLinzDSafeRanges.report (r : SprottLinzDSafeRanges) (p : SprottLinzDParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "t"] [r.a, r.t] [p.a, p.t]
 
 def sprottLinzDSafeRanges : SprottLinzDSafeRanges :=
   { a := ⟨0, 39/10⟩, t := ⟨1/10000, 178/10000⟩ }
@@ -51,8 +51,5 @@ def sprottLinzDSafeRanges : SprottLinzDSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_sprottLinzDSafeRanges : sprottLinzDSafeRanges.contains SprottLinzDParams.default := by
   decide
-
-#eval SprottLinzDParams.default
-#eval sprottLinzDSafeRanges.report SprottLinzDParams.default
 
 end Kaos

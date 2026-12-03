@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Ikeda (map) — bounds checking and certified stability ranges
@@ -32,15 +32,15 @@ structure IkedaSafeRanges where
   deriving Repr
 
 def IkedaSafeRanges.contains (r : IkedaSafeRanges) (p : IkedaParams) : Prop :=
-  r.u.contains p.u
+  intervalContainsAll [r.u] [p.u]
 
 instance IkedaSafeRanges.instDecidableContains (r : IkedaSafeRanges) (p : IkedaParams) :
     Decidable (r.contains p) := by
-  unfold IkedaSafeRanges.contains ClosedInterval.contains
+  unfold IkedaSafeRanges.contains
   infer_instance
 
 def IkedaSafeRanges.report (r : IkedaSafeRanges) (p : IkedaParams) : List (String × Bool) :=
-  [ ("u", r.u.containsBool p.u) ]
+  intervalReport ["u"] [r.u] [p.u]
 
 def ikedaSafeRanges : IkedaSafeRanges :=
   { u := ⟨0, 975/1000⟩ }
@@ -48,8 +48,5 @@ def ikedaSafeRanges : IkedaSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_ikedaSafeRanges : ikedaSafeRanges.contains IkedaParams.default := by
   decide
-
-#eval IkedaParams.default
-#eval ikedaSafeRanges.report IkedaParams.default
 
 end Kaos

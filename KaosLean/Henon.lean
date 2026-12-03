@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Hénon (map) — bounds checking and certified stability ranges
@@ -38,15 +38,15 @@ structure HenonSafeRanges where
   deriving Repr
 
 def HenonSafeRanges.contains (r : HenonSafeRanges) (p : HenonParams) : Prop :=
-  r.a.contains p.a ∧ r.b.contains p.b ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.b, r.t] [p.a, p.b, p.t]
 
 instance HenonSafeRanges.instDecidableContains (r : HenonSafeRanges) (p : HenonParams) :
     Decidable (r.contains p) := by
-  unfold HenonSafeRanges.contains ClosedInterval.contains
+  unfold HenonSafeRanges.contains
   infer_instance
 
 def HenonSafeRanges.report (r : HenonSafeRanges) (p : HenonParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("b", r.b.containsBool p.b), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "b", "t"] [r.a, r.b, r.t] [p.a, p.b, p.t]
 
 def henonSafeRanges : HenonSafeRanges :=
   { a := ⟨0, 14/10⟩, b := ⟨0, 3/10⟩, t := ⟨5/10, 1⟩ }
@@ -54,8 +54,5 @@ def henonSafeRanges : HenonSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_henonSafeRanges : henonSafeRanges.contains HenonParams.default := by
   decide
-
-#eval HenonParams.default
-#eval henonSafeRanges.report HenonParams.default
 
 end Kaos

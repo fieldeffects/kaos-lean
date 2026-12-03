@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Kaplan-Yorke (map) — bounds checking and certified stability ranges
@@ -35,15 +35,15 @@ structure KaplanYorkeSafeRanges where
   deriving Repr
 
 def KaplanYorkeSafeRanges.contains (r : KaplanYorkeSafeRanges) (p : KaplanYorkeParams) : Prop :=
-  r.t.contains p.t ∧ r.alpha.contains p.alpha
+  intervalContainsAll [r.t, r.alpha] [p.t, p.alpha]
 
 instance KaplanYorkeSafeRanges.instDecidableContains (r : KaplanYorkeSafeRanges) (p : KaplanYorkeParams) :
     Decidable (r.contains p) := by
-  unfold KaplanYorkeSafeRanges.contains ClosedInterval.contains
+  unfold KaplanYorkeSafeRanges.contains
   infer_instance
 
 def KaplanYorkeSafeRanges.report (r : KaplanYorkeSafeRanges) (p : KaplanYorkeParams) : List (String × Bool) :=
-  [ ("t", r.t.containsBool p.t), ("alpha", r.alpha.containsBool p.alpha) ]
+  intervalReport ["t", "alpha"] [r.t, r.alpha] [p.t, p.alpha]
 
 def kaplanYorkeSafeRanges : KaplanYorkeSafeRanges :=
   { t := ⟨1/1000, 1⟩, alpha := ⟨-1, 1001/10000⟩ }
@@ -51,8 +51,5 @@ def kaplanYorkeSafeRanges : KaplanYorkeSafeRanges :=
 /-- Certificate: the Kaos defaults lie inside the reported stability ranges. -/
 theorem default_in_kaplanYorkeSafeRanges : kaplanYorkeSafeRanges.contains KaplanYorkeParams.default := by
   decide
-
-#eval KaplanYorkeParams.default
-#eval kaplanYorkeSafeRanges.report KaplanYorkeParams.default
 
 end Kaos

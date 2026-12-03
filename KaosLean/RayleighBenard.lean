@@ -1,4 +1,4 @@
-import KaosLean.TSUCS2
+import KaosLean.Interval
 
 /-!
 # Rayleigh-Bénard — bounds checking and certified stability ranges
@@ -41,25 +41,22 @@ structure RayleighBenardSafeRanges where
   deriving Repr
 
 def RayleighBenardSafeRanges.contains (r : RayleighBenardSafeRanges) (p : RayleighBenardParams) : Prop :=
-  r.a.contains p.a ∧ r.r.contains p.r ∧ r.b.contains p.b ∧ r.t.contains p.t
+  intervalContainsAll [r.a, r.r, r.b, r.t] [p.a, p.r, p.b, p.t]
 
 instance RayleighBenardSafeRanges.instDecidableContains (r : RayleighBenardSafeRanges) (p : RayleighBenardParams) :
     Decidable (r.contains p) := by
-  unfold RayleighBenardSafeRanges.contains ClosedInterval.contains
+  unfold RayleighBenardSafeRanges.contains
   infer_instance
 
 def RayleighBenardSafeRanges.report (r : RayleighBenardSafeRanges) (p : RayleighBenardParams) : List (String × Bool) :=
-  [ ("a", r.a.containsBool p.a), ("r", r.r.containsBool p.r), ("b", r.b.containsBool p.b), ("t", r.t.containsBool p.t) ]
+  intervalReport ["a", "r", "b", "t"] [r.a, r.r, r.b, r.t] [p.a, p.r, p.b, p.t]
 
 def rayleighBenardSafeRanges : RayleighBenardSafeRanges :=
-  { a := ⟨0, 1⟩, r := ⟨1, 0⟩, b := ⟨1, 0⟩, t := ⟨1/1000, 531/10000⟩ }
+  { a := ⟨0, 1⟩, r := ClosedInterval.empty, b := ClosedInterval.empty, t := ⟨1/1000, 531/10000⟩ }
 
 /-- Certificate: the Kaos defaults lie OUTSIDE the reported stability ranges
 (at the 8000-step horizon). -/
 theorem default_outside_rayleighBenardSafeRanges : ¬ rayleighBenardSafeRanges.contains RayleighBenardParams.default := by
   decide
-
-#eval RayleighBenardParams.default
-#eval rayleighBenardSafeRanges.report RayleighBenardParams.default
 
 end Kaos

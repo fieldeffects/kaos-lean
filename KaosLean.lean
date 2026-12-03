@@ -1,3 +1,4 @@
+import KaosLean.Interval
 import KaosLean.TSUCS2
 import KaosLean.InvariantBox
 import KaosLean.Lorenz
