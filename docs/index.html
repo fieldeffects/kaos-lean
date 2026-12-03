@@ -16,10 +16,13 @@
   #heat { width: 100%; height: 460px; }
   #curve { width: 100%; height: 360px; }
   code { background: #0a0e18; padding: 1px 5px; border-radius: 4px; }
-  .slider-row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
-  .slider-row label { width: 150px; font-weight: 600; }
-  .slider-row input[type=range] { flex: 1; accent-color: #7ea6ff; }
-  .slider-row .val { width: 100px; text-align: right; font-family: ui-monospace, monospace; }
+  .slider-row, .strip-row { display: grid; grid-template-columns: 150px 1fr 100px;
+                             gap: 12px; align-items: center; }
+  .slider-row { margin: 8px 0 2px; }
+  .strip-row { margin: 2px 0 8px; }
+  .slider-row label { font-weight: 600; }
+  .slider-row input[type=range] { width: 100%; accent-color: #7ea6ff; }
+  .slider-row .val { text-align: right; font-family: ui-monospace, monospace; }
   #badge, #heatBadge { font-weight: 700; padding: 2px 10px; border-radius: 6px; }
   #badge.ok, #heatBadge.ok { background: #14532d; color: #86efac; }
   #badge.bad, #heatBadge.bad { background: #7f1d1d; color: #fca5a5; }
@@ -27,12 +30,12 @@
   th, td { text-align: left; padding: 4px 14px 4px 0; }
   select { background: #0a0e18; color: #e8ecf4; border: 1px solid #2a3450; border-radius: 6px; padding: 4px 8px; }
   .strip { position: relative; height: 12px; background: #0a0e18; border: 1px solid #2a3450;
-           border-radius: 4px; margin: 2px 0 2px 150px; }
+           border-radius: 4px; }
   .strip .band { position: absolute; top: 2px; bottom: 2px; border-radius: 2px; }
   .band.cert { background: #22c55e; }
-  .band.live { background: #f59e0b; opacity: 0.6; top: 4px; bottom: 4px; }
   .band.lit { background: #ef4444; }
-  .strip-label { font-size: 11px; color: #9db4ff; margin: 0 0 8px 150px; font-family: ui-monospace, monospace; }
+  .strip-label { font-size: 11px; color: #9db4ff; font-family: ui-monospace, monospace;
+                 white-space: nowrap; overflow: hidden; }
   .note { font-size: 0.85rem; color: #9db4ff; }
 </style>
 </head>
@@ -52,10 +55,7 @@
 <h2>Attractor</h2>
 <div class="slider-row"><label for="selAttr">system</label><select id="selAttr"></select></div>
 <div id="sliders"></div>
-<p class="note">Strip under each slider — stability island for that parameter, normalized to its
-scanned range: <span style="color:#22c55e">green</span> = Lean-certified range at defaults,
-<span style="color:#f59e0b">orange</span> = live sweep at current slider values,
-<span style="color:#ef4444">red</span> = literal-variant range.</p>
+<p class="note">Strip under each slider — stability island for that parameter, normalized to its scanned range: <span style="color:#22c55e">green</span> = Lean-certified range at current slider value, <span style="color:#ef4444">red</span> = literal-variant range.</p>
 <p>Status: <span id="badge" class="ok">—</span></p>
 <div id="plot"></div>
 
@@ -216,20 +216,22 @@ function buildSliders() {
     } else { input.min = spec.lo; input.max = spec.hi; input.step = spec.step; input.value = spec.def; }
     const val = document.createElement('span');
     val.className = 'val'; val.id = 'vl' + name;
-    input.addEventListener('input', () => { update(); drawHeatDebounced(); updateStripsDebounced(); });
+    input.addEventListener('input', () => { update(); drawHeatDebounced(); updateStrips(); });
     row.appendChild(label); row.appendChild(input); row.appendChild(val);
     box.appendChild(row);
+    const srow = document.createElement('div');
+    srow.className = 'strip-row';
+    srow.appendChild(document.createElement('div'));
     const strip = document.createElement('div');
     strip.className = 'strip';
     const certB = document.createElement('div'); certB.className = 'band cert';
-    const liveB = document.createElement('div'); liveB.className = 'band live'; liveB.style.display = 'none';
     const litB = document.createElement('div'); litB.className = 'band lit'; litB.style.display = 'none';
-    strip.appendChild(certB); strip.appendChild(liveB); strip.appendChild(litB);
-    box.appendChild(strip);
+    strip.appendChild(certB); strip.appendChild(litB);
     const lab = document.createElement('div');
     lab.className = 'strip-label';
-    box.appendChild(lab);
-    STRIPS[name] = { certB, liveB, litB, lab, spec };
+    srow.appendChild(strip); srow.appendChild(lab);
+    box.appendChild(srow);
+    STRIPS[name] = { certB, litB, lab, spec };
   }
 }
 
@@ -351,8 +353,7 @@ function drawHeat() {
   }, 30);
 }
 function drawHeatDebounced() { clearTimeout(heatTimer); heatTimer = setTimeout(drawHeat, 400); }
-let stripsTimer = null;
-function updateStripsDebounced() { clearTimeout(stripsTimer); stripsTimer = setTimeout(updateStrips, 400); }
+
 
 /* ---- per-slider stability-island strips (certified + live) ---- */
 function stripNorm(p, v) {
@@ -368,23 +369,12 @@ function setBand(el, p, lo, hi) {
 }
 function updateStrips() {
   if (!CUR.cert) return;
-  const base = sliderParams();
   const fmtR = (p, v) => CUR.params[p].log ? v.toExponential(1) : String(Math.round(v * 1000) / 1000);
   for (const [p, st] of Object.entries(STRIPS)) {
     const [sLo, sHi, lLo, lHi] = CUR.cert[p];
     setBand(st.certB, p, sLo, sHi);
     setBand(st.litB, p, lLo, lHi);
     st.lab.textContent = p + ': [' + fmtR(p, sLo) + ', ' + fmtR(p, sHi) + ']';
-    // live 1D sweep at current slider values (coarse grid, same failure criterion)
-    const spec = st.spec, n = 41;
-    let lo = null, hi = null;
-    for (let k = 0; k < n; k++) {
-      const f = k / (n - 1);
-      const v = spec.log ? 10 ** (Math.log10(spec.lo) + f * (Math.log10(spec.hi) - Math.log10(spec.lo)))
-                         : spec.lo + f * (spec.hi - spec.lo);
-      if (simulateCell({ ...base, [p]: v })) { if (lo === null) lo = v; hi = v; }
-    }
-    setBand(st.liveB, p, lo, hi);
   }
 }
 
