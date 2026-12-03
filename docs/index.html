@@ -254,12 +254,26 @@ function setSliderLimits(name, lo, hi) {
     input.min = lo; input.max = hi; input.value = clamped;
   }
 }
+function setSliderValue(name, v) {
+  const spec = CUR.params[name];
+  const e = effRange(name);
+  const clamped = Math.min(e.hi, Math.max(e.lo, v));
+  const input = $('sl' + name);
+  if (spec.log) {
+    input.value = Math.round(1000 * (Math.log10(clamped) - Math.log10(e.lo)) / (Math.log10(e.hi) - Math.log10(e.lo)));
+  } else {
+    input.value = clamped;
+  }
+}
 function applyCond() {
   const badge = $('condBadge');
   badge.textContent = 'computing…';
   setTimeout(() => {
     const [X, lo, hi] = condInputs();
     setSliderLimits(X, lo, hi);
+    const xspec = CUR.params[X];
+    const xdef = xspec.def;
+    setSliderValue(X, (xdef >= lo && xdef <= hi) ? xdef : (lo + hi) / 2);
     // conditional ranges are computed at the Kaos defaults, so Apply depends
     // only on the chosen parameter and its range — not on current slider positions
     const base = {};
@@ -280,12 +294,19 @@ function applyCond() {
                              : e.lo + f * (e.hi - e.lo));
       }
       const safe = qgrid.filter(v => xgrid.every(xv => simulateCell({ ...base, [X]: xv, [Q]: v })));
+      const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
       if (safe.length) {
-        setSliderLimits(Q, safe[0], safe[safe.length - 1]);
-        const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
-        applied.push(Q + ': [' + fmt(safe[0]) + ', ' + fmt(safe[safe.length - 1]) + ']');
+        const s0 = safe[0], s1 = safe[safe.length - 1];
+        setSliderLimits(Q, s0, s1);
+        // set the slider value to a safe one: keep current if inside, else default if inside, else midpoint
+        const cur = paramValue(Q);
+        let target = cur;
+        if (cur < s0 || cur > s1) target = (qspec.def >= s0 && qspec.def <= s1) ? qspec.def : (s0 + s1) / 2;
+        setSliderValue(Q, target);
+        applied.push(Q + ': [' + fmt(s0) + ', ' + fmt(s1) + ']');
       } else {
-        applied.push(Q + ': none');
+        setSliderValue(Q, qspec.def);
+        applied.push(Q + ': none (reset to default)');
       }
     }
     badge.textContent = 'applied given ' + X + ' in [' + lo + ', ' + hi + '] — ' + applied.join(', ');
