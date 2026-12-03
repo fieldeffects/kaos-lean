@@ -233,6 +233,9 @@ function buildAxisSelects() {
 }
 
 /* ---- apply safe limits: fix range of X, rewrite slider limits for the rest ---- */
+function midOf(name, lo, hi) {
+  return CUR.params[name].log ? Math.sqrt(lo * hi) : (lo + hi) / 2;
+}
 function condInputs() {
   const X = $('selCond').value;
   let lo = +$('condLo').value, hi = +$('condHi').value;
@@ -270,8 +273,7 @@ function applyCond() {
     const [X, lo, hi] = condInputs();
     setSliderLimits(X, lo, hi);
     const xspec = CUR.params[X];
-    const xdef = xspec.def;
-    setSliderValue(X, (xdef >= lo && xdef <= hi) ? xdef : (lo + hi) / 2);
+    setSliderValue(X, midOf(X, lo, hi));
     // conditional ranges are computed at the Kaos defaults, so Apply depends
     // only on the chosen parameter and its range — not on current slider positions
     const base = {};
@@ -297,11 +299,7 @@ function applyCond() {
       if (safe.length) {
         const s0 = safe[0], s1 = safe[safe.length - 1];
         setSliderLimits(Q, s0, s1);
-        // set the slider value to a safe one: keep current if inside, else default if inside, else midpoint
-        const cur = paramValue(Q);
-        let target = cur;
-        if (cur < s0 || cur > s1) target = (qspec.def >= s0 && qspec.def <= s1) ? qspec.def : (s0 + s1) / 2;
-        setSliderValue(Q, target);
+        setSliderValue(Q, midOf(Q, s0, s1));
         applied.push(Q + ': [' + fmt(s0) + ', ' + fmt(s1) + ']');
       } else {
         setSliderValue(Q, qspec.def);
@@ -311,6 +309,33 @@ function applyCond() {
     badge.textContent = 'applied given ' + X + ' in [' + lo + ', ' + hi + '] — ' + applied.join(', ');
     update(); updateStrips(); drawHeat();
   }, 30);
+}
+function autoSafe() {
+  // recalculate safe limits at the Kaos defaults for every parameter
+  const base = {};
+  for (const [n, s] of Object.entries(CUR.params)) base[n] = s.def;
+  const applied = [];
+  for (const [Q, qspec] of Object.entries(CUR.params)) {
+    const e = CUR.params[Q];
+    const qgrid = [];
+    for (let i = 0; i <= 40; i++) {
+      const f = i / 40;
+      qgrid.push(qspec.log ? 10 ** (Math.log10(e.lo) + f * (Math.log10(e.hi) - Math.log10(e.lo)))
+                           : e.lo + f * (e.hi - e.lo));
+    }
+    const safe = qgrid.filter(v => simulateCell({ ...base, [Q]: v }));
+    const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
+    if (safe.length) {
+      const s0 = safe[0], s1 = safe[safe.length - 1];
+      setSliderLimits(Q, s0, s1);
+      setSliderValue(Q, midOf(Q, s0, s1));
+      applied.push(Q + ': [' + fmt(s0) + ', ' + fmt(s1) + ']');
+    } else {
+      setSliderValue(Q, qspec.def);
+      applied.push(Q + ': none');
+    }
+  }
+  $('condBadge').textContent = 'safe limits (defaults): ' + applied.join(', ');
 }
 function resetCond() {
   for (const [name, spec] of Object.entries(CUR.params)) setSliderLimits(name, spec.lo, spec.hi);
@@ -495,6 +520,7 @@ function buildAll() {
   buildVariantSelect();
   buildAxisSelects();
   $('tsucs2Extras').style.display = CUR.sweeps ? '' : 'none';
+  autoSafe();
   update();
   drawHeat();
   updateStrips();
