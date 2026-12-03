@@ -14,30 +14,20 @@ Lean 4 formalization of dynamical systems from the [Kaos](https://github.com/fie
   stability ranges (`standardSafeRanges`, `default_in_standardSafeRanges`,
   literal-variant exclusions, and a one-step instability lemma for the
   literal `c*y` variant) — all proved by `decide` / core lemmas.
-- `notebooks/TSUCS2_Bounds.ipynb` — Jupyter notebook presenting the system,
-  its parameter bounds, and the Lean formalization, with embedded graphics
-  (pure-Python PNG rendering, no dependencies): the three-scroll attractor
-  (3D oblique + 2D projections), time series, a literal-vs-standard equation
-  divergence comparison, and a parameter bounds chart. Images are baked into
-  the notebook, so they render in the browser preview on GitHub.
+- `KaosLean/Lorenz.lean` — same structure for the Lorenz system (bounds check +
+  `decide`-proved certificate `default_in_lorenzSafeRanges`).
+- `docs/` — self-contained interactive preview page for GitHub Pages: attractor
+  registry with sliders, orthographic 3D Plotly view, slider-reactive 2D
+  stability heatmap, and the Lean-certified stability-islands map.
 
 ## Preview page
 
-`docs/` is a self-contained static page (attractor images + interactive Plotly 3D
-scatter) ready for GitHub Pages. Enable it in **Settings → Pages → Deploy from a
-branch → `main` → `/docs`**; it will be served at
-`https://fieldeffects.github.io/kaos-lean/`.
+`docs/` is served by GitHub Pages at
+`https://fieldeffects.github.io/kaos-lean/`
+(enable in **Settings → Pages → Deploy from a branch → `main` → `/docs`**).
 
 ## Build
 
 ```sh
 lake build
 ```
-
-The pinned toolchain is in `lean-toolchain` (install via [elan](https://lean-lang.org/install/)).
-
-## Notebook
-
-Open `notebooks/TSUCS2_Bounds.ipynb` with Jupyter. The Lean source can be
-executed in the notebook with a Lean 4 kernel (e.g. `ipykernel` + `lean4`),
-or standalone with `lake build` / `lean KaosLean/TSUCS2.lean`.

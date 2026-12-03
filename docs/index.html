@@ -35,9 +35,7 @@
 <p class="card">
   Dynamical systems from <a href="https://github.com/fieldeffects/kaos">fieldeffects/kaos</a>
   with Lean 4 <strong>bounds checking</strong> in
-  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/KaosLean/TSUCS2.lean"><code>KaosLean/TSUCS2.lean</code></a>
-  (notebook:
-  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/notebooks/TSUCS2_Bounds.ipynb">TSUCS2_Bounds.ipynb</a>).
+  <a href="https://github.com/fieldeffects/kaos-lean/blob/main/KaosLean/TSUCS2.lean"><code>KaosLean/TSUCS2.lean</code></a>.
   Pick an attractor below — sliders, 3D plot, stability heatmap and the certified-range map are
   generated from its parameter spec. Every system's certified stability ranges are
   <strong>machine-checked</strong> in Lean (<code>decide</code>-proved certificates in
@@ -270,7 +268,8 @@ function fmtVal(name, v) {
 
 const plotLayout = {
   margin: { l: 0, r: 0, t: 0, b: 0 },
-  scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' } },
+  scene: { xaxis: { title: 'x' }, yaxis: { title: 'y' }, zaxis: { title: 'z' },
+           camera: { projection: { type: 'orthographic' } } },
   paper_bgcolor: '#171e30', plot_bgcolor: '#171e30', font: { color: '#e8ecf4' }
 };
 const plotConfig = { displayModeBar: false, responsive: true };
