@@ -39,8 +39,9 @@
   (notebook:
   <a href="https://github.com/fieldeffects/kaos-lean/blob/main/notebooks/TSUCS2_Bounds.ipynb">TSUCS2_Bounds.ipynb</a>).
   Pick an attractor below — sliders, 3D plot, stability heatmap and the certified-range map are
-  generated from its parameter spec. TSUCS2 stability ranges are additionally
-  <strong>machine-checked</strong> in Lean (<code>decide</code>-proved certificates).
+  generated from its parameter spec. Every system's certified stability ranges are
+  <strong>machine-checked</strong> in Lean (<code>decide</code>-proved certificates in
+  <code>KaosLean/</code>).
 </p>
 
 <h2>Attractor</h2>
@@ -63,7 +64,8 @@ Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
 <h2>Combined map of certified stability ranges (machine-checked in Lean)</h2>
 <p class="card">One strip per parameter, normalized to its scanned range (log-scale params
 log-normalized). Green band = certified safe range (<code>decide</code>-proved to contain the
-defaults in <code>KaosLean/TSUCS2.lean</code>); red band = literal-variant ranges; diamond = default.</p>
+defaults in <code>KaosLean/TSUCS2.lean</code> / <code>KaosLean/Lorenz.lean</code>);
+red band = literal-variant ranges; diamond = default.</p>
 <div id="certmap"></div>
 </div>
 
@@ -157,7 +159,10 @@ const ATTRACTORS = [
                                z + p.t*(x*y - p.c*z)*p.delta] }
     },
     defaultVariant: 'standard',
-    cert: null,
+    cert: { // certified safe ranges per param (Lean: lorenzSafeRanges, decide-proved)
+      a: [1, 30, null, null], b: [1, 60, null, null], c: [0.5, 5, null, null],
+      delta: [0.1, 2, null, null], t: [1e-4, 0.05, null, null]
+    },
     sweeps: false
   }
 ];
