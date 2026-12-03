@@ -62,9 +62,9 @@ Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
 <h2>Combined map of certified stability ranges (machine-checked in Lean)</h2>
 <p class="card">One strip per parameter, normalized to its scanned range (log-scale params
 log-normalized). Green band = <strong>certified</strong> safe range from the 1D sweeps at defaults
-(<code>decide</code>-proved in <code>KaosLean/</code> — static by nature); orange band = <strong>live</strong>
-1D sweep recomputed at your current slider values; red band = literal-variant ranges; white diamond =
-current slider value. Row labels show the certified range in real units.</p>
+(<code>decide</code>-proved in <code>KaosLean/</code>); orange band = <strong>live</strong> 1D sweep
+recomputed at your current slider values; red band = literal-variant ranges.
+Row labels show the certified range in real units.</p>
 <div id="certmap"></div>
 </div>
 
@@ -374,9 +374,6 @@ function drawCertMap() {
                   line: { color: '#f59e0b', width: 4 }, name: i === 0 ? 'live sweep (current sliders)' : undefined, showlegend: i === 0 });
     if (lLo !== null) traces.push({ x: [norm(p, lLo), norm(p, lHi)], y: [y, y], mode: 'lines',
                   line: { color: '#ef4444', width: 8 }, name: i === 0 ? 'literal variant ranges' : undefined, showlegend: i === 0 });
-    traces.push({ x: [norm(p, cur[p])], y: [y], mode: 'markers',
-                  marker: { color: '#e8ecf4', size: 10, symbol: 'diamond' },
-                  name: i === 0 ? 'current slider value' : undefined, showlegend: i === 0 });
     annotations.push({ x: 0.5, y: y, xref: 'x', yref: 'y', showarrow: false, yshift: 14,
                        text: p + ': [' + fmtR(p, sLo) + ', ' + fmtR(p, sHi) + ']',
                        font: { color: '#9db4ff', size: 11 } });
