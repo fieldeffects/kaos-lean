@@ -53,6 +53,17 @@
 
 <h2>Attractor</h2>
 <div class="slider-row"><label for="selAttr">system</label><select id="selAttr"></select></div>
+<div class="slider-row"><label>fix range of</label><select id="selCond"></select>
+  <input id="condLo" type="number" step="any" style="width:90px"> …
+  <input id="condHi" type="number" step="any" style="width:90px">
+  <button id="applyBtn" style="background:#1d2a4a;color:#e8ecf4;border:1px solid #2a3450;border-radius:6px;padding:5px 14px;cursor:pointer">Apply safe limits</button>
+  <button id="resetBtn" style="background:#1d2a4a;color:#e8ecf4;border:1px solid #2a3450;border-radius:6px;padding:5px 14px;cursor:pointer">Reset</button>
+  <span id="condBadge" class="note"></span></div>
+<p class="note">"Apply safe limits": for the chosen parameter X and range [lo, hi], computes for every other
+parameter Q the range that stays free of overflow/NaN for <strong>every</strong> X in [lo, hi]
+(41x11 grid, 10000-step horizon, other params at current slider values), then sets the slider limits to
+those safe ranges so you can test them in place. Empirical at this horizon; Lean certificates in
+<code>KaosLean/</code> cover the Kaos defaults.</p>
 <div id="sliders"></div>
 <p class="note">Strip under each slider — stability island for that parameter, normalized to its scanned range: <span style="color:#22c55e">green</span> = Lean-certified range at current slider value, <span style="color:#ef4444">red</span> = literal-variant range.</p>
 <p>Status: <span id="badge" class="ok">—</span></p>
@@ -67,18 +78,6 @@ Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
 <div class="slider-row"><label for="selY">Y axis</label><select id="selY"></select></div>
 <p>Status: <span id="heatBadge" class="ok">—</span></p>
 <div id="heat"></div>
-
-<h2>Conditional safe ranges — “given a range for one parameter, what is forever-safe for the others”</h2>
-<p class="card">Choose a parameter X and a range [lo, hi] for it. For every other parameter Q the page
-computes the range of Q that stays free of overflow/NaN for <strong>every</strong> X-value in [lo, hi]
-(all other parameters at current slider values; 41×11 grid, 10000-step horizon, same float32 criterion).
-Empirical (effectively forever at this horizon); the Lean certificates in <code>KaosLean/</code> cover the
-Kaos defaults.</p>
-<div class="slider-row"><label for="selCond">fix range of</label><select id="selCond"></select>
-  <input id="condLo" type="number" step="any" style="width:90px"> …
-  <input id="condHi" type="number" step="any" style="width:90px"></div>
-<p>Status: <span id="condBadge" class="ok">—</span></p>
-<table id="condTable"><tr><th>parameter</th><th>safe range given the chosen interval</th></tr></table>
 
 <div id="tsucs2Extras">
 <h2>Numerical stability bounds (a, b, c) — no overflow / NaN</h2>
@@ -121,10 +120,13 @@ const F32MAX = 3.4e38;
 const $ = id => document.getElementById(id);
 let CUR = ATTRACTORS[0];
 
+const EFF = {};   // effective (possibly safe-limited) range per parameter
+function effRange(name) { return EFF[name] || CUR.params[name]; }
 function paramValue(name) {
   const spec = CUR.params[name];
   const el = $('sl' + name);
-  if (spec.log) return 10 ** (Math.log10(spec.lo) + (+el.value) / 1000 * (Math.log10(spec.hi) - Math.log10(spec.lo)));
+  const e = effRange(name);
+  if (spec.log) return 10 ** (Math.log10(e.lo) + (+el.value) / 1000 * (Math.log10(e.hi) - Math.log10(e.lo)));
   return +el.value;
 }
 function sliderParams() {
@@ -153,7 +155,9 @@ function buildSliders() {
   const box = $('sliders');
   box.innerHTML = '';
   for (const name of Object.keys(STRIPS)) delete STRIPS[name];
+  for (const name of Object.keys(EFF)) delete EFF[name];
   for (const [name, spec] of Object.entries(CUR.params)) {
+    EFF[name] = { lo: spec.lo, hi: spec.hi };
     const row = document.createElement('div');
     row.className = 'slider-row';
     const label = document.createElement('label');
@@ -162,8 +166,8 @@ function buildSliders() {
     const input = document.createElement('input');
     input.type = 'range'; input.id = 'sl' + name;
     if (spec.log) { input.min = 0; input.max = 1000; input.step = 1;
-      input.value = Math.round(1000 * (Math.log10(spec.def) - Math.log10(spec.lo)) / (Math.log10(spec.hi) - Math.log10(spec.lo)));
-    } else { input.min = spec.lo; input.max = spec.hi; input.step = spec.step; input.value = spec.def; }
+      input.value = Math.round(1000 * (Math.log10(spec.def) - Math.log10(EFF[name].lo)) / (Math.log10(EFF[name].hi) - Math.log10(EFF[name].lo)));
+    } else { input.min = EFF[name].lo; input.max = EFF[name].hi; input.step = spec.step; input.value = spec.def; }
     const val = document.createElement('span');
     val.className = 'val'; val.id = 'vl' + name;
     input.addEventListener('input', () => { update(); drawHeatDebounced(); updateStripsDebounced(); });
@@ -219,49 +223,68 @@ function buildAxisSelects() {
   const spec0 = CUR.params[names[0]];
   $('condLo').value = spec0.lo;
   $('condHi').value = spec0.hi;
-  sc.onchange = () => { const s = CUR.params[sc.value]; $('condLo').value = s.lo; $('condHi').value = s.hi; drawCond(); };
-  $('condLo').onchange = drawCond;
-  $('condHi').onchange = drawCond;
+  sc.onchange = () => { const s = CUR.params[sc.value]; $('condLo').value = s.lo; $('condHi').value = s.hi; };
+  $('applyBtn').onclick = applyCond;
+  $('resetBtn').onclick = resetCond;
 }
 
-/* ---- conditional safe ranges: fix range of X, safe ranges of all others ---- */
-function drawCond() {
+/* ---- apply safe limits: fix range of X, rewrite slider limits for the rest ---- */
+function condInputs() {
+  const X = $('selCond').value;
+  let lo = +$('condLo').value, hi = +$('condHi').value;
+  if (lo > hi) [lo, hi] = [hi, lo];
+  return [X, lo, hi];
+}
+function setSliderLimits(name, lo, hi) {
+  EFF[name] = { lo, hi };
+  const spec = CUR.params[name];
+  const input = $('sl' + name);
+  const cur = paramValue(name);
+  const clamped = Math.min(hi, Math.max(lo, cur));
+  if (spec.log) {
+    input.value = Math.round(1000 * (Math.log10(clamped) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)));
+  } else {
+    input.min = lo; input.max = hi; input.value = clamped;
+  }
+}
+function applyCond() {
   const badge = $('condBadge');
-  badge.textContent = 'computing…'; badge.className = 'ok';
+  badge.textContent = 'computing…';
   setTimeout(() => {
-    const X = $('selCond').value;
-    let lo = +$('condLo').value, hi = +$('condHi').value;
-    if (lo > hi) [lo, hi] = [hi, lo];
-    const xspec = CUR.params[X];
+    const [X, lo, hi] = condInputs();
+    const base = sliderParams();
     const xgrid = [];
     for (let i = 0; i <= 10; i++) {
       const f = i / 10;
-      xgrid.push(xspec.log ? 10 ** (Math.log10(xspec.lo) + f * (Math.log10(xspec.hi) - Math.log10(xspec.lo)))
-                            : lo + f * (hi - lo));
+      xgrid.push(lo + f * (hi - lo));
     }
-    const base = sliderParams();
-    const table = $('condTable');
-    table.innerHTML = '<tr><th>parameter</th><th>safe range given ' + X + ' ∈ [' + lo + ', ' + hi + ']</th></tr>';
-    let rows = 0;
+    const applied = [];
     for (const [Q, qspec] of Object.entries(CUR.params)) {
       if (Q === X) continue;
+      const e = effRange(Q);
       const qgrid = [];
       for (let i = 0; i <= 40; i++) {
         const f = i / 40;
-        qgrid.push(qspec.log ? 10 ** (Math.log10(qspec.lo) + f * (Math.log10(qspec.hi) - Math.log10(qspec.lo)))
-                              : qspec.lo + f * (qspec.hi - qspec.lo));
+        qgrid.push(qspec.log ? 10 ** (Math.log10(e.lo) + f * (Math.log10(e.hi) - Math.log10(e.lo)))
+                             : e.lo + f * (e.hi - e.lo));
       }
       const safe = qgrid.filter(v => xgrid.every(xv => simulateCell({ ...base, [X]: xv, [Q]: v })));
-      const tr = document.createElement('tr');
-      const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
-      tr.innerHTML = '<td>' + Q + '</td><td>' +
-        (safe.length ? '[' + fmt(safe[0]) + ', ' + fmt(safe[safe.length - 1]) + ']  (' + safe.length + '/41)' : 'none') +
-        '</td>';
-      table.appendChild(tr);
-      rows++;
+      if (safe.length) {
+        setSliderLimits(Q, safe[0], safe[safe.length - 1]);
+        const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
+        applied.push(Q + ': [' + fmt(safe[0]) + ', ' + fmt(safe[safe.length - 1]) + ']');
+      } else {
+        applied.push(Q + ': none');
+      }
     }
-    badge.textContent = 'done (' + rows + ' parameters)';
+    badge.textContent = 'applied given ' + X + ' in [' + lo + ', ' + hi + '] — ' + applied.join(', ');
+    update(); updateStrips(); drawHeat();
   }, 30);
+}
+function resetCond() {
+  for (const [name, spec] of Object.entries(CUR.params)) setSliderLimits(name, spec.lo, spec.hi);
+  $('condBadge').textContent = 'limits reset to scanned ranges';
+  update(); updateStrips(); drawHeat();
 }
 
 function currentStep() {
@@ -315,11 +338,12 @@ function update() {
 /* ---- generic 2D heatmap ---- */
 function axisGrid(name) {
   const spec = CUR.params[name];
+  const e = effRange(name);
   const n = 51, out = [];
   for (let i = 0; i < n; i++) {
     const f = i / (n - 1);
-    out.push(spec.log ? 10 ** (Math.log10(spec.lo) + f * (Math.log10(spec.hi) - Math.log10(spec.lo)))
-                      : spec.lo + f * (spec.hi - spec.lo));
+    out.push(spec.log ? 10 ** (Math.log10(e.lo) + f * (Math.log10(e.hi) - Math.log10(e.lo)))
+                      : e.lo + f * (e.hi - e.lo));
   }
   return out;
 }
@@ -381,12 +405,12 @@ function updateStrips() {
     setBand(st.litB, p, lLo, lHi);
     // green band: stability island for p at the CURRENT slider values of all other
     // parameters (at the Kaos defaults this coincides with the Lean-certified range)
-    const spec = st.spec, n = 41;
+    const spec = st.spec, e = effRange(p), n = 41;
     let lo = null, hi = null;
     for (let k = 0; k < n; k++) {
       const f = k / (n - 1);
-      const v = spec.log ? 10 ** (Math.log10(spec.lo) + f * (Math.log10(spec.hi) - Math.log10(spec.lo)))
-                         : spec.lo + f * (spec.hi - spec.lo);
+      const v = spec.log ? 10 ** (Math.log10(e.lo) + f * (Math.log10(e.hi) - Math.log10(e.lo)))
+                         : e.lo + f * (e.hi - e.lo);
       if (simulateCell({ ...base, [p]: v })) { if (lo === null) lo = v; hi = v; }
     }
     setBand(st.greenB, p, lo, hi);
@@ -435,7 +459,6 @@ function buildAll() {
   update();
   drawHeat();
   updateStrips();
-  drawCond();
   drawCurveIf();
 }
 
