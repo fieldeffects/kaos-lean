@@ -323,6 +323,8 @@ let applyToken = 0;
 async function rangesFor(X, lo, hi, tok, alive, label) {
   const badge = $('condBadge');
   setSliderLimits(X, lo, hi);
+  $('condLo').value = lo;
+  $('condHi').value = hi;
   const xspec = CUR.params[X];
   setSliderValue(X, midOf(X, lo, hi));
   const names = Object.keys(CUR.params);
@@ -464,6 +466,8 @@ async function autoSafe() {
 }
 function resetCond() {
   for (const [name, spec] of Object.entries(CUR.params)) setSliderLimits(name, spec.lo, spec.hi);
+  const sc = $('selCond').value;
+  if (CUR.params[sc]) { $('condLo').value = CUR.params[sc].lo; $('condHi').value = CUR.params[sc].hi; }
   $('condBadge').textContent = 'limits reset to scanned ranges';
   update(); updateStrips(); drawHeat();
 }
