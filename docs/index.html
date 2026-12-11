@@ -58,7 +58,7 @@
   <input id="condHi" type="number" step="any" style="width:90px">
   <button id="applyBtn" style="background:#1d2a4a;color:#e8ecf4;border:1px solid #2a3450;border-radius:6px;padding:5px 14px;cursor:pointer">Apply safe limits</button>
   <input id="condVal" type="number" step="any" style="width:90px" placeholder="value">
-  <button id="applyValBtn" style="background:#1d2a4a;color:#e8ecf4;border:1px solid #2a3450;border-radius:6px;padding:5px 14px;cursor:pointer">Find ranges at value</button>
+  <button id="applyValBtn" style="background:#1d2a4a;color:#e8ecf4;border:1px solid #2a3450;border-radius:6px;padding:5px 14px;cursor:pointer">Find next island from value</button>
   <button id="resetBtn" style="background:#1d2a4a;color:#e8ecf4;border:1px solid #2a3450;border-radius:6px;padding:5px 14px;cursor:pointer">Reset</button>
   <span id="condBadge" class="note"></span></div>
 <p class="note">"Apply safe limits": for the chosen parameter X and range [lo, hi], computes for every other
@@ -67,10 +67,10 @@ parameter Q the <em>contiguous</em> range that stays free of overflow/NaN for <s
 (10000-step horizon, grid-sampled box), then sets the slider limits to those ranges so you can test them in place.
 The result depends only on the chosen parameter and range. Empirical at this horizon and grid resolution &mdash; not a proof;
 Lean certificates in <code>KaosLean/</code> cover the Kaos defaults.</p>
-<p class="note">"Find ranges at value": fix the chosen parameter X to a single value v (the slider is locked to v), then find for
-every other parameter Q the contiguous stable range (island) nearest to its Kaos default &mdash; or the first island from the
-low end if the default is unstable &mdash; given X = v and sampled values of the remaining parameters. Same empirical,
-grid-sampled status as above.</p>
+<p class="note">"Find next island from value": enter a start value v for the chosen parameter X; the tool scans X upward
+from v and finds the <em>next contiguous stability island of X itself</em> (e.g. [3, 3.2]) in which every other parameter
+still has at least one valid value, locks the X slider to that island, and computes the other parameters' ranges within it.
+Same empirical, grid-sampled status as above.</p>
 <div id="sliders"></div>
 <p class="note">Strip under each slider — stability island for that parameter, normalized to its scanned range: <span style="color:#22c55e">green</span> = Lean-certified range at current slider value, <span style="color:#ef4444">red</span> = literal-variant range.</p>
 <p>Status: <span id="badge" class="ok">—</span></p>
@@ -237,7 +237,7 @@ function buildAxisSelects() {
   $('condHi').value = spec0.hi;
   sc.onchange = () => { const s = CUR.params[sc.value]; $('condLo').value = s.lo; $('condHi').value = s.hi; $('condVal').value = s.def; };
   $('applyBtn').onclick = applyCond;
-  $('applyValBtn').onclick = applyValue;
+  $('applyValBtn').onclick = applyNext;
   $('resetBtn').onclick = resetCond;
 }
 
@@ -319,70 +319,31 @@ function safeRunFor(Q, X, xgrid, names, base, nq, preferFirst) {
 }
 
 let applyToken = 0;
-async function applyCond() {
-  const tok = ++applyToken;
+/* ---- given a fixed range [lo,hi] for X, rewrite slider limits for the rest ---- */
+async function rangesFor(X, lo, hi, tok, alive, label) {
   const badge = $('condBadge');
-  badge.textContent = 'computing…';
-  const [X, lo, hi] = condInputs();
-  {
-    setSliderLimits(X, lo, hi);
-    const xspec = CUR.params[X];
-    setSliderValue(X, midOf(X, lo, hi));
-    const names = Object.keys(CUR.params);
-    const base = {};
-    for (const [n, s] of Object.entries(CUR.params)) base[n] = s.def;
-    const dense = names.length <= 5;
-    const nx = dense ? 10 : 7, nq = dense ? 40 : 25;
-    const xgrid = [];
-    for (let i = 0; i <= nx; i++) {
-      const f = i / nx;
-      xgrid.push(xspec.log ? 10 ** (Math.log10(lo) + f * (Math.log10(hi) - Math.log10(lo)))
-                           : lo + f * (hi - lo));
-    }
-    const applied = [X + ': [' + lo + ', ' + hi + ']'];
-    for (const [Q, qspec] of Object.entries(CUR.params)) {
-      if (Q === X) continue;
-      if (tok !== applyToken) return;
-      badge.textContent = 'computing\u2026 ' + Q;
-      await yieldUI();
-      const run = safeRunFor(Q, X, xgrid, names, base, nq, false);
-      const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
-      if (run) {
-        setSliderLimits(Q, run[0], run[1]);
-        setSliderValue(Q, midOf(Q, run[0], run[1]));
-        applied.push(Q + ': [' + fmt(run[0]) + ', ' + fmt(run[1]) + ']');
-      } else {
-        setSliderValue(Q, qspec.def);
-        applied.push(Q + ': none (reset to default)');
-      }
-    }
-    if (tok !== applyToken) return;
-    badge.textContent = 'applied given ' + X + ' in [' + lo + ', ' + hi + '] \u2014 empirical box-sampled ranges: ' + applied.join(', ');
-    update(); updateStrips(); drawHeat();
-  }
-}
-let valToken = 0;
-async function applyValue() {
-  const tok = ++valToken;
-  const badge = $('condBadge');
-  badge.textContent = 'computing\u2026';
-  const X = $('selCond').value;
-  const v = +$('condVal').value;
-  if (!isFinite(v)) { badge.textContent = 'enter a finite value for ' + X; return; }
-  setSliderLimits(X, v, v);
-  setSliderValue(X, v);
+  setSliderLimits(X, lo, hi);
+  const xspec = CUR.params[X];
+  setSliderValue(X, midOf(X, lo, hi));
   const names = Object.keys(CUR.params);
   const base = {};
   for (const [n, s] of Object.entries(CUR.params)) base[n] = s.def;
-  const nq = names.length <= 5 ? 40 : 25;
-  const applied = [X + ': ' + v];
+  const dense = names.length <= 5;
+  const nx = dense ? 10 : 7, nq = dense ? 40 : 25;
+  const xgrid = [];
+  for (let i = 0; i <= nx; i++) {
+    const f = i / nx;
+    xgrid.push(xspec.log ? 10 ** (Math.log10(lo) + f * (Math.log10(hi) - Math.log10(lo)))
+                         : lo + f * (hi - lo));
+  }
+  const applied = [X + ': [' + lo + ', ' + hi + ']'];
   for (const [Q, qspec] of Object.entries(CUR.params)) {
     if (Q === X) continue;
-    if (tok !== valToken) return;
+    if (!alive()) return;
     badge.textContent = 'computing\u2026 ' + Q;
     await yieldUI();
-    const run = safeRunFor(Q, X, [v], names, base, nq, true);
-    const fmt = w => qspec.log ? w.toExponential(2) : String(Math.round(w * 1000) / 1000);
+    const run = safeRunFor(Q, X, xgrid, names, base, nq, false);
+    const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
     if (run) {
       setSliderLimits(Q, run[0], run[1]);
       setSliderValue(Q, midOf(Q, run[0], run[1]));
@@ -392,9 +353,80 @@ async function applyValue() {
       applied.push(Q + ': none (reset to default)');
     }
   }
-  if (tok !== valToken) return;
-  badge.textContent = 'fixed ' + X + ' = ' + v + ' \u2014 empirical point-sampled ranges: ' + applied.join(', ');
+  if (!alive()) return;
+  badge.textContent = label + ' \u2014 empirical box-sampled ranges: ' + applied.join(', ');
   update(); updateStrips(); drawHeat();
+}
+async function applyCond() {
+  const tok = ++applyToken;
+  $('condBadge').textContent = 'computing\u2026';
+  const [X, lo, hi] = condInputs();
+  await rangesFor(X, lo, hi, tok, () => tok === applyToken,
+    'applied given ' + X + ' in [' + lo + ', ' + hi + ']');
+}
+/* ---- fix X to a start value v, find the NEXT stability island of X itself
+   (scanning upward from v) in which every other parameter still has a valid value ---- */
+/* does Q have at least one value that is stable for every X in xg (others at defaults)? */
+function hasValidValue(Q, X, xg, base, nq) {
+  const qspec = CUR.params[Q];
+  const e = effRange(Q);
+  for (let i = 0; i <= nq; i++) {
+    const f = i / nq;
+    const v = qspec.log ? 10 ** (Math.log10(e.lo) + f * (Math.log10(e.hi) - Math.log10(e.lo)))
+                        : e.lo + f * (e.hi - e.lo);
+    if (xg.every(xv => simulateCell({ ...base, [X]: xv, [Q]: v }))) return true;
+  }
+  return false;
+}
+let nextToken = 0;
+async function applyNext() {
+  const tok = ++nextToken;
+  const badge = $('condBadge');
+  const X = $('selCond').value;
+  const v = +$('condVal').value;
+  if (!isFinite(v)) { badge.textContent = 'enter a finite start value for ' + X; return; }
+  badge.textContent = 'computing\u2026';
+  const xspec = CUR.params[X];
+  const base = {};
+  for (const [n, s] of Object.entries(CUR.params)) base[n] = s.def;
+  const names = Object.keys(CUR.params);
+  const dense = names.length <= 5;
+  const lo0 = Math.max(v, xspec.lo), hi0 = xspec.hi;
+  if (!(lo0 <= hi0)) { badge.textContent = 'no scanned range of ' + X + ' above ' + v; return; }
+  const n = dense ? 60 : 30, nq = dense ? 40 : 25;
+  const xgrid = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    xgrid.push(xspec.log ? 10 ** (Math.log10(lo0) + f * (Math.log10(hi0) - Math.log10(lo0)))
+                         : lo0 + f * (hi0 - lo0));
+  }
+  const ok = xgrid.map(xv => simulateCell({ ...base, [X]: xv }));
+  const runs = [];
+  let s = -1;
+  for (let i = 0; i <= xgrid.length; i++) {
+    if (i < xgrid.length && ok[i]) { if (s < 0) s = i; }
+    else if (s >= 0) { runs.push([s, i - 1]); s = -1; }
+  }
+  const fmtX = w => xspec.log ? w.toExponential(2) : String(Math.round(w * 1000) / 1000);
+  if (!runs.length) { badge.textContent = 'no stable island for ' + X + ' from ' + v; return; }
+  for (const r of runs) {
+    if (tok !== nextToken) return;
+    badge.textContent = 'checking island [' + fmtX(xgrid[r[0]]) + ', ' + fmtX(xgrid[r[1]]) + ']\u2026';
+    await yieldUI();
+    const xg = xgrid.slice(r[0], r[1] + 1);
+    // "all parameters can be valid": every other Q has at least one value that is
+    // stable for every X in the island (remaining parameters at Kaos defaults)
+    const allOk = names.filter(Q => Q !== X)
+      .every(Q => hasValidValue(Q, X, xg, base, nq));
+    if (allOk) {
+      const x0 = xg[0], x1 = xg[xg.length - 1];
+      await rangesFor(X, x0, x1, tok, () => tok === nextToken,
+        'next island for ' + X + ' from ' + v + ' = [' + fmtX(x0) + ', ' + fmtX(x1) + ']');
+      return;
+    }
+  }
+  if (tok !== nextToken) return;
+  badge.textContent = 'no island for ' + X + ' from ' + v + ' where every other parameter has a valid value';
 }
 let autoToken = 0;
 async function autoSafe() {
