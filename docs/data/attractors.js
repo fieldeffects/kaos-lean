@@ -16,9 +16,9 @@ const ATTRACTORS = [
     },
     variants: {
       standard: { label: 'standard (c*x)',
-        step: (p, sx, sy, sz) => [sx + p.t*(p.a*(sy-sx) + p.b*sx*sz), sy + p.t*(p.c*sx - sx*sz + p.d*sy), sz + p.t*(p.e*sz + sx*sy - p.f*sx*sx)] },
+        step: (p, sx, sy, sz) => { const nx = sx + p.t*(p.a*(sy-sx) + p.b*sx*sz); const ny = sy + p.t*(p.c*nx - nx*sz + p.d*sy); const nz = sz + p.t*(p.e*sz + nx*ny - p.f*nx*nx); return [nx, ny, nz]; } },
       literal:  { label: 'literal Kaos (c*y)',
-        step: (p, sx, sy, sz) => [sx + p.t*(p.a*(sy-sx) + p.b*sx*sz), sy + p.t*(p.c*sy - sx*sz + p.d*sy), sz + p.t*(p.e*sz + sx*sy - p.f*sx*sx)] }
+        step: (p, sx, sy, sz) => { const nx = sx + p.t*(p.a*(sy-sx) + p.b*sx*sz); const ny = sy + p.t*(p.c*sy - nx*sz + p.d*sy); const nz = sz + p.t*(p.e*sz + nx*ny - p.f*nx*nx); return [nx, ny, nz]; } }
     },
     defaultVariant: 'standard',
     cert: { a: [32.5, 100, null, null], b: [0.01, 1.27, null, null], c: [-60, 86.4, -60, 4],
@@ -39,7 +39,7 @@ const ATTRACTORS = [
     },
     variants: {
       standard: { label: 'lorenz',
-        step: (p, sx, sy, sz) => [sx + p.t*p.a*(sy-sx)*p.delta, sy + p.t*(sx*(p.b-sz)-sy)*p.delta, sz + p.t*(sx*sy - p.c*sz)*p.delta] }
+        step: (p, sx, sy, sz) => { const nx = sx + p.t*p.a*(sy-sx)*p.delta; const ny = sy + p.t*(nx*(p.b-sz)-sy)*p.delta; const nz = sz + p.t*(nx*ny - p.c*sz)*p.delta; return [nx, ny, nz]; } }
     },
     defaultVariant: 'standard',
     cert: { a: [1, 30, null, null], b: [1, 60, null, null], c: [0.5, 5, null, null],
@@ -58,7 +58,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Rössler', step: (p,sx,sy,sz)=>[sx+p.t*(-sy-sz), sy+p.t*(sx+p.a*sy), sz+p.t*(p.b+sz*(sx-p.c))] }
+      standard: { label: 'Rössler', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*(-sy-sz); const ny = sy+p.t*(nx+p.a*sy); const nz = sz+p.t*(p.b+sz*(nx-p.c)); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [0.0, 0.35, null, null], "b": [0.0, 2.0, null, null], "c": [0.75, 15.0, null, null], "t": [0.0001, 0.08413951416451948, null, null]},
@@ -74,7 +74,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Hopf', step: (p,sx,sy)=>[sx+p.t*(-sy+sx*(p.p-(sx*sx+sy*sy))), sy+p.t*(sx+sy*(p.p-(sx*sx+sy*sy)))] }
+      standard: { label: 'Hopf', step: (p,sx,sy)=>{ const nx = sx+p.t*(-sy+sx*(p.p-(sx*sx+sy*sy))); const ny = sy+p.t*(nx+sy*(p.p-(nx*nx+sy*sy))); return [nx,ny]; } }
     },
     defaultVariant: 'standard',
     cert: {"p": [-1.0, 2.0, null, null], "t": [0.0001, 0.1, null, null]},
@@ -91,7 +91,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Helmholz', step: (p,sx,sy,sz)=>[sx+p.t*sy, sy+p.t*p.theta*sz, sz+p.t*(-sz-p.delta*sy-sx-sx*sx)] }
+      standard: { label: 'Helmholz', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*sy; const ny = sy+p.t*p.theta*sz; const nz = sz+p.t*(-sz-p.delta*ny-nx-nx*nx); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"theta": [0.0, 10.0, null, null], "delta": [0.55, 2.0, null, null], "t": [0.0001, 0.01778279410038923, null, null]},
@@ -106,7 +106,7 @@ const ATTRACTORS = [
       t: { lo: 0.001, hi: 1, step: null, def: 0.1, log: true }
     },
     variants: {
-      standard: { label: 'Sprott', step: (p,sx,sy,sz)=>[sx+p.t*sy, sy+p.t*(sy*sz-sx), sz+p.t*(1-sy*sy)] }
+      standard: { label: 'Sprott', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*sy; const ny = sy+p.t*(sy*sz-nx); const nz = sz+p.t*(1-ny*ny); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"t": [0.001, 0.1778279410038923, null, null]},
@@ -122,7 +122,7 @@ const ATTRACTORS = [
       t: { lo: 0.001, hi: 1, step: null, def: 0.1, log: true }
     },
     variants: {
-      standard: { label: 'Sprott-Linz', step: (p,sx,sy,sz)=>[sx+p.t*(sy+sz), sy+p.t*(sy*p.a-sx), sz+p.t*(sx*sx-sz)] }
+      standard: { label: 'Sprott-Linz', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*(sy+sz); const ny = sy+p.t*(sy*p.a-nx); const nz = sz+p.t*(nx*nx-sz); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [0.0, 0.375, null, null], "t": [0.001, 0.018836490894898, null, null]},
@@ -138,7 +138,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Sprott-Linz D', step: (p,sx,sy,sz)=>[sx-p.t*sy, sy+p.t*(sx+sz), sz+p.t*(sx*sz+p.a*sy*sy)] }
+      standard: { label: 'Sprott-Linz D', step: (p,sx,sy,sz)=>{ const nx = sx-p.t*sy; const ny = sy+p.t*(nx+sz); const nz = sz+p.t*(nx*sz+p.a*ny*ny); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [0.0, 3.9000000000000004, null, null], "t": [0.0001, 0.01778279410038923, null, null]},
@@ -157,7 +157,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Sprott 6-term', step: (p,sx,sy,sz)=>[sx+p.t*sy*p.a, sy-p.t*(sy*sz+sx), sz+p.t*(p.b*sy*sy-p.c*sx-p.d)] }
+      standard: { label: 'Sprott 6-term', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*sy*p.a; const ny = sy-p.t*(sy*sz+nx); const nz = sz+p.t*(p.b*ny*ny-p.c*nx-p.d); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [0.0, 2.0, null, null], "b": [0.05, 2.0, null, null], "c": [0.0, 1.0, null, null], "d": [0.0, 3.0, null, null], "t": [0.0001, 0.1, null, null]},
@@ -175,7 +175,7 @@ const ATTRACTORS = [
       t: { lo: 0.001, hi: 1, step: null, def: 0.19, log: true }
     },
     variants: {
-      standard: { label: 'Rayleigh-Bénard', step: (p,sx,sy,sz)=>[p.t*(-p.a*sx+p.a*sy), p.t*(p.r*sx-sy-sx*sz), p.t*(sx*sy-p.b*sz)] }
+      standard: { label: 'Rayleigh-Bénard', step: (p,sx,sy,sz)=>{ const nx = p.t*(-p.a*sx+p.a*sy); const ny = p.t*(p.r*nx-sy-nx*sz); const nz = p.t*(nx*ny-p.b*sz); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [0.0, 1.0, null, null], "r": [null, null, null, null], "b": [null, null, null, null], "t": [0.001, 0.05308844442309882, null, null]},
@@ -195,7 +195,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.01, step: null, def: 0.001, log: true }
     },
     variants: {
-      standard: { label: 'Wang', step: (p,sx,sy,sz,sw)=>[sx+p.t*p.a*(sy-sx), sy+p.t*(p.b*sx+p.c*sy-sx*sz+sw), sz+p.t*(sy*sy-p.h*sz), -p.d*sy] }
+      standard: { label: 'Wang', step: (p,sx,sy,sz,sw)=>{ const nx = sx+p.t*p.a*(sy-sx); const ny = sy+p.t*(p.b*nx+p.c*sy-nx*sz+sw); const nz = sz+p.t*(ny*ny-p.h*sz); const nw = -p.d*ny; return [nx,ny,nz,nw]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [17.0, 40.0, null, null], "b": [0.0, 10.0, null, null], "c": [0.0, 27.0, null, null], "d": [0.0, 6.0, null, null], "h": [0.0, 6.0, null, null], "t": [0.0001, 0.008912509381337459, null, null]},
@@ -214,7 +214,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.01, step: null, def: 0.001, log: true }
     },
     variants: {
-      standard: { label: 'Yu-Wang', step: (p,sx,sy,sz)=>[sx+p.t*p.a*(sy-sx), sy+p.t*(p.b*sx-p.c*sx*sz), sz+p.t*(Math.exp(sx*sy)-p.d*sz)] }
+      standard: { label: 'Yu-Wang', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*p.a*(sy-sx); const ny = sy+p.t*(p.b*nx-p.c*nx*sz); const nz = sz+p.t*(Math.exp(nx*ny)-p.d*sz); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [0.0, 20.0, null, null], "b": [0.0, 60.0, null, null], "c": [0.125, 5.0, null, null], "d": [0.0, 5.0, null, null], "t": [0.0001, 0.0035481338923357532, null, null]},
@@ -234,7 +234,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.01, step: null, def: 0.001, log: true }
     },
     variants: {
-      standard: { label: 'TSUCS (literal)', step: (p,sx,sy,sz)=>[sx+p.t*(p.a*(sy-sx)+p.b*sx*sz), sy+p.t*(p.c*sy-sx*sz), sz+p.t*(p.d*sz+sx*sy-p.e*sx*sx)] }
+      standard: { label: 'TSUCS (literal)', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*(p.a*(sy-sx)+p.b*sx*sz); const ny = sy+p.t*(p.c*sy-nx*sz); const nz = sz+p.t*(p.d*sz+nx*ny-p.e*nx*nx); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [34.0, 62.0, null, null], "b": [0.4, 1.05, null, null], "c": [7.0, 24.0, null, null], "d": [0.0, 1.7999999999999998, null, null], "e": [0.6, 0.8, null, null], "t": [0.0001, 0.001584893192461114, null, null]},
@@ -255,7 +255,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Aizawa', step: (p,sx,sy,sz)=>[sx+p.t*((sz-p.b)*sx-p.d*sy), sy+p.t*((sz-p.b)*sy+p.d*sx), sz+p.t*(p.c+p.a*sz-sz*sz*sz/3-(sx*sx+sy*sy)*(1+p.e*sz)+p.f*sz*sx*sx*sx)] }
+      standard: { label: 'Aizawa', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*((sz-p.b)*sx-p.d*sy); const ny = sy+p.t*((sz-p.b)*sy+p.d*nx); const nz = sz+p.t*(p.c+p.a*sz-sz*sz*sz/3-(nx*nx+ny*ny)*(1+p.e*sz)+p.f*sz*nx*nx*nx); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [0.0, 3.0, null, null], "b": [0.0, 2.0, null, null], "c": [0.0, 2.0, null, null], "d": [0.0, 6.0, null, null], "e": [0.0, 1.0, null, null], "f": [0.0, 1.0, null, null], "t": [0.0001, 0.1, null, null]},
@@ -271,7 +271,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Halvorsen', step: (p,sx,sy,sz)=>[sx+p.t*(-p.a*sx-4*sy-4*sz-sy*sy), sy+p.t*(-p.a*sy-4*sz-4*sx-sz*sz), sz+p.t*(-p.a*sz-4*sx-4*sy-sx*sx)] }
+      standard: { label: 'Halvorsen', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*(-p.a*sx-4*sy-4*sz-sy*sy); const ny = sy+p.t*(-p.a*sy-4*sz-4*nx-sz*sz); const nz = sz+p.t*(-p.a*sz-4*nx-4*ny-nx*nx); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [1.6, 4.0, null, null], "t": [0.0001, 0.004466835921509635, null, null]},
@@ -286,7 +286,7 @@ const ATTRACTORS = [
       u: { lo: 0, hi: 1.5, step: 0.0075, def: 0.918 }
     },
     variants: {
-      standard: { label: 'Ikeda (map)', step: (p,sx,sy)=>{const t=0.4-6/(1+sx*sx+sy*sy);return [1+p.u*(sx*Math.cos(t)-sy*Math.sin(t)), p.u*(sx*Math.sin(t)+sy*Math.cos(t))];} }
+      standard: { label: 'Ikeda (map)', step: (p,sx,sy)=>{const t=0.4-6/(1+sx*sx+sy*sy); const nx=1+p.u*(sx*Math.cos(t)-sy*Math.sin(t)); const ny=p.u*(nx*Math.sin(t)+sy*Math.cos(t)); return [nx,ny];} }
     },
     defaultVariant: 'standard',
     cert: {"u": [0.0, 0.9750000000000001, null, null]},
@@ -334,7 +334,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.001, log: true }
     },
     variants: {
-      standard: { label: 'Gingerbreadman (map)', step: (p,sx,sy)=>[sx+p.t*(1-sy+Math.abs(sx)), sy+p.t*sx] }
+      standard: { label: 'Gingerbreadman (map)', step: (p,sx,sy)=>{ const nx = sx+p.t*(1-sy+Math.abs(sx)); const ny = sy+p.t*nx; return [nx,ny]; } }
     },
     defaultVariant: 'standard',
     cert: {"t": [0.0001, 0.1, null, null]},
@@ -351,7 +351,7 @@ const ATTRACTORS = [
       t: { lo: 0.001, hi: 1, step: null, def: 0.1, log: true }
     },
     variants: {
-      standard: { label: 'Van der Pol', step: (p,sx,sy)=>[sx+p.t*sy, sy+p.t*(p.m*(p.f-sx*sx)*sy-sx)] }
+      standard: { label: 'Van der Pol', step: (p,sx,sy)=>{ const nx = sx+p.t*sy; const ny = sy+p.t*(p.m*(p.f-nx*nx)*sy-nx); return [nx,ny]; } }
     },
     defaultVariant: 'standard',
     cert: {"f": [0.0, 3.0, null, null], "m": [0.0, 3.0, null, null], "t": [0.001, 0.25118864315095824, null, null]},
@@ -367,7 +367,7 @@ const ATTRACTORS = [
       alpha: { lo: -1, hi: 1, step: 0.01, def: 0 }
     },
     variants: {
-      standard: { label: 'Kaplan-Yorke (map)', step: (p,sx,sy,sa)=>{const f=(2*sa)%2147483647;return [sx+p.t*(sa/2147483647), sy+p.t*(p.alpha*sy+Math.cos(4*Math.PI*sx)), f];} }
+      standard: { label: 'Kaplan-Yorke (map)', step: (p,sx,sy,sa)=>{const f=(2*sa)%2147483647; const nx=sx+p.t*(sa/2147483647); const ny=sy+p.t*(p.alpha*sy+Math.cos(4*Math.PI*nx)); return [nx,ny,f];} }
     },
     defaultVariant: 'standard',
     cert: {"t": [0.001, 1.0, null, null], "alpha": [-1.0, 0.10000000000000009, null, null]},
@@ -384,7 +384,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.1, step: null, def: 0.01, log: true }
     },
     variants: {
-      standard: { label: 'Rabinovich-Fabrikant', step: (p,sx,sy,sz)=>[sx+p.t*(sy*(sx-1+sx*sx)+p.theta*sx), sy+p.t*(sx*(3*sz+1-sx*sx)+p.theta*sy), sz-2*p.t*sz*(p.alpha+sx*sy)] }
+      standard: { label: 'Rabinovich-Fabrikant', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*(sy*(sx-1+sx*sx)+p.theta*sx); const ny = sy+p.t*(nx*(3*sz+1-nx*nx)+p.theta*sy); const nz = sz-2*p.t*sz*(p.alpha+nx*ny); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"theta": [0.0, 0.4, null, null], "alpha": [null, null, null, null], "t": [0.0001, 0.0007943282347242813, null, null]},
@@ -402,7 +402,7 @@ const ATTRACTORS = [
       t: { lo: 0.0001, hi: 0.01, step: null, def: 0.0035, log: true }
     },
     variants: {
-      standard: { label: 'Chen-Lee', step: (p,sx,sy,sz)=>[sx+p.t*p.a*(sy-sx), sy+p.t*((p.c-p.a)*sx-sx*sz+p.c*sy), sz+p.t*(sx*sy-p.b*sz)] }
+      standard: { label: 'Chen-Lee', step: (p,sx,sy,sz)=>{ const nx = sx+p.t*p.a*(sy-sx); const ny = sy+p.t*((p.c-p.a)*nx-nx*sz+p.c*sy); const nz = sz+p.t*(nx*ny-p.b*sz); return [nx,ny,nz]; } }
     },
     defaultVariant: 'standard',
     cert: {"a": [37.5, 60.0, null, null], "b": [0.0, 10.0, null, null], "c": [0.0, 33.0, null, null], "t": [0.0001, 0.01, null, null]},

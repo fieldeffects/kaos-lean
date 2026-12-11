@@ -78,7 +78,11 @@ problem), so `invariant_of_subset` alone cannot certify any of the 24 systems.
 
 **Empirical only (never presented as proved):** all page sweeps, heatmaps,
 island strips and the "Apply safe limits" ranges in `docs/` (10000-step Euler
-sweeps, failure = NaN/inf or |state| > 3.4e38). The page labels them
+sweeps, failure = NaN/inf or |state| > 3.4e38). The page engine uses the
+sequential in-place update order of `src/chaos.c` (matching the recorded
+sweeps); the Lean `stepQ` in `InvariantBox.lean` formalizes the simultaneous
+variant. Near stability boundaries, float64 browser verdicts can still differ
+from the recorded float32 sweeps by 1-ulp effects. The page labels all of this
 "empirical" in the UI.
 
 ## Preview page

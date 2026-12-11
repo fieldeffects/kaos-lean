@@ -85,8 +85,11 @@ browser-engine (JavaScript double) verdicts and may disagree with the certified 
 
 <h2>2D stability heatmap — reacts to the sliders</h2>
 <p class="card">Pick the two axes; every other parameter uses its current slider value.
-51×51 grid, in-browser Euler, failure = NaN/inf or |state| &gt; 3.4e38 (float32 overflow).
-Green = stable, red = overflow/NaN. Recomputes when any slider moves.</p>
+51×51 grid, in-browser Euler with the <em>sequential in-place update order of
+<code>src/chaos.c</code></em> (each coordinate uses the already-updated earlier coordinates),
+failure = NaN/inf or |state| &gt; 3.4e38 (float32 overflow).
+Green = stable, red = overflow/NaN. Recomputes when any slider moves. Live verdicts are float64 JS;
+near stability boundaries they can still differ by 1-ulp effects from the recorded float32 sweeps.</p>
 <div class="slider-row" id="varRow"><label for="selVar">variant</label><select id="selVar"></select></div>
 <div class="slider-row"><label for="selX">X axis</label><select id="selX"></select></div>
 <div class="slider-row"><label for="selY">Y axis</label><select id="selY"></select></div>
