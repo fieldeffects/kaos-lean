@@ -29,6 +29,12 @@ repo, plus an interactive explorer for the certified and empirical stability dat
   `V(T s) − V(s) = h·D(s) + h²·|f(s)|²` (`ring`-proved), a `trapping` theorem
   (sublevel-set invariance over a whole parameter box ⇒ bounded forever), and a
   conditional certificate `lorenzBoxA1_30_no_overflow`.
+- `KaosLean/Trapping.lean` — the same trapping architecture generalized to all
+  systems: a proved generic `conditional_safe` theorem (parameter-box sublevel-set
+  invariance ⇒ never overflows float32) and a `<sys>_conditional_safe` theorem for
+  each of the 21 polynomial systems over its reported safe-range box, with the
+  invariance estimate `hinv` as an explicit open hypothesis. Ikeda, Kaplan-Yorke and
+  Yu-Wang are excluded (their maps use `cos`/`exp`/`mod`, not expressible over `ℚ`).
 - `docs/` — self-contained interactive explorer served by GitHub Pages:
   attractor registry with sliders, 3D/2D Plotly view, slider-reactive 2D
   stability heatmap, conditional safe-range tool, and the Lean-certified
@@ -53,8 +59,9 @@ This project has exactly two kinds of claims; they are never mixed:
   initial state ever reaches the float32 overflow threshold, for any parameter
   combination in the box.
 
-**Not yet proved (open step):** the invariance estimate `hinv` in
-`lorenzBoxA1_30_no_overflow`. Numerical evidence shows that at
+**Not yet proved (open step):** the invariance estimates `hinv` in
+`lorenzBoxA1_30_no_overflow` and in every `<sys>_conditional_safe` in
+`KaosLean/Trapping.lean`. Numerical evidence shows that at
 `h = t·delta` up to `0.04` no quadratic trapping ellipsoid of this form exists:
 in `V(T s) − V(s) = h·D + h²·|f|²` the truncation term `h²·|f|²` scales one power
 higher in `|s|` than the Lyapunov decrease `h·D`, so no polynomial Lyapunov

@@ -3,6 +3,7 @@ import KaosLean.TSUCS2
 import KaosLean.InvariantBox
 import KaosLean.Lorenz
 import KaosLean.LorenzTrapping
+import KaosLean.Trapping
 import KaosLean.Roessler
 import KaosLean.Hopf
 import KaosLean.Helmholz
