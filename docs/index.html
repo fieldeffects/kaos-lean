@@ -66,13 +66,20 @@ parameter Q the <em>contiguous</em> range that stays free of overflow/NaN for <s
 <em>and</em> every sampled combination of the other parameters within their current limits
 (10000-step horizon, grid-sampled box), then sets the slider limits to those ranges so you can test them in place.
 The result depends only on the chosen parameter and range. Empirical at this horizon and grid resolution &mdash; not a proof;
-Lean certificates in <code>KaosLean/</code> cover the Kaos defaults.</p>
+Lean certificates in <code>KaosLean/</code> cover the Kaos defaults. <strong>Engine note:</strong> these live verdicts are computed
+in your browser (JavaScript double precision, same criterion) and can disagree with the recorded/certified data near stability
+boundaries &mdash; for TSUCS2 (standard) the browser trajectory escapes the attractor around step ~2340 at the Kaos defaults, so
+almost every grid point overflows and <code>none</code> is the expected result; the Lean certificates refer to the recorded sweep engine.</p>
 <p class="note">"Find next island from value": enter a start value v for the chosen parameter X; the tool scans X upward
 from v and finds the <em>next contiguous stability island of X itself</em> (e.g. [3, 3.2]) in which every other parameter
 still has at least one valid value, locks the X slider to that island, and computes the other parameters' ranges within it.
 Same empirical, grid-sampled status as above.</p>
 <div id="sliders"></div>
-<p class="note">Strip under each slider — stability island for that parameter, normalized to its scanned range: <span style="color:#22c55e">green</span> = Lean-certified range at current slider value, <span style="color:#ef4444">red</span> = literal-variant range.</p>
+<p class="note">Strip under each slider — stability island for that parameter, normalized to its scanned range:
+<span style="color:#22c55e">green</span> = live in-browser stability island at the current slider values (coincides with the
+Lean-certified range at the Kaos defaults), <span style="color:#ef4444">red</span> = literal-variant range. Live strips are
+browser-engine (JavaScript double) verdicts and may disagree with the certified ranges near stability boundaries — TSUCS2
+(standard) is a known case.</p>
 <p>Status: <span id="badge" class="ok">—</span></p>
 <div id="plot"></div>
 
@@ -364,7 +371,7 @@ async function applyCond() {
   $('condBadge').textContent = 'computing\u2026';
   const [X, lo, hi] = condInputs();
   await rangesFor(X, lo, hi, tok, () => tok === applyToken,
-    'applied given ' + X + ' in [' + lo + ', ' + hi + ']');
+    'browser-engine result, applied given ' + X + ' in [' + lo + ', ' + hi + ']');
 }
 /* ---- fix X to a start value v, find the NEXT stability island of X itself
    (scanning upward from v) in which every other parameter still has a valid value ---- */
@@ -462,7 +469,7 @@ async function autoSafe() {
       applied.push(Q + ': none');
     }
   }
-  $('condBadge').textContent = 'safe limits (defaults): ' + applied.join(', ');
+  $('condBadge').textContent = 'browser-engine safe limits (defaults): ' + applied.join(', ');
 }
 function resetCond() {
   for (const [name, spec] of Object.entries(CUR.params)) setSliderLimits(name, spec.lo, spec.hi);
