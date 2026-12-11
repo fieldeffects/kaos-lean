@@ -60,10 +60,11 @@
   <button id="resetBtn" style="background:#1d2a4a;color:#e8ecf4;border:1px solid #2a3450;border-radius:6px;padding:5px 14px;cursor:pointer">Reset</button>
   <span id="condBadge" class="note"></span></div>
 <p class="note">"Apply safe limits": for the chosen parameter X and range [lo, hi], computes for every other
-parameter Q the range that stays free of overflow/NaN for <strong>every</strong> X in [lo, hi]
-(41x11 grid, 10000-step horizon, other parameters at the Kaos defaults), then sets the slider limits to
-those safe ranges so you can test them in place. The result depends only on the chosen parameter and range. Empirical at this horizon; Lean certificates in
-<code>KaosLean/</code> cover the Kaos defaults.</p>
+parameter Q the <em>contiguous</em> range that stays free of overflow/NaN for <strong>every</strong> sampled X in [lo, hi]
+<em>and</em> every sampled combination of the other parameters within their current limits
+(10000-step horizon, grid-sampled box), then sets the slider limits to those ranges so you can test them in place.
+The result depends only on the chosen parameter and range. Empirical at this horizon and grid resolution &mdash; not a proof;
+Lean certificates in <code>KaosLean/</code> cover the Kaos defaults.</p>
 <div id="sliders"></div>
 <p class="note">Strip under each slider — stability island for that parameter, normalized to its scanned range: <span style="color:#22c55e">green</span> = Lean-certified range at current slider value, <span style="color:#ef4444">red</span> = literal-variant range.</p>
 <p>Status: <span id="badge" class="ok">—</span></p>
@@ -277,13 +278,14 @@ async function applyCond() {
     setSliderLimits(X, lo, hi);
     const xspec = CUR.params[X];
     setSliderValue(X, midOf(X, lo, hi));
-    // conditional ranges are computed at the Kaos defaults, so Apply depends
-    // only on the chosen parameter and its range — not on current slider positions
+    const names = Object.keys(CUR.params);
     const base = {};
     for (const [n, s] of Object.entries(CUR.params)) base[n] = s.def;
+    const dense = names.length <= 5;
+    const nx = dense ? 10 : 7, nq = dense ? 40 : 25;
     const xgrid = [];
-    for (let i = 0; i <= 10; i++) {
-      const f = i / 10;
+    for (let i = 0; i <= nx; i++) {
+      const f = i / nx;
       xgrid.push(xspec.log ? 10 ** (Math.log10(lo) + f * (Math.log10(hi) - Math.log10(lo)))
                            : lo + f * (hi - lo));
     }
@@ -291,19 +293,41 @@ async function applyCond() {
     for (const [Q, qspec] of Object.entries(CUR.params)) {
       if (Q === X) continue;
       if (tok !== applyToken) return;
-      badge.textContent = 'computing… ' + Q;
+      badge.textContent = 'computing\u2026 ' + Q;
       await yieldUI();
       const e = effRange(Q);
       const qgrid = [];
-      for (let i = 0; i <= 40; i++) {
-        const f = i / 40;
+      for (let i = 0; i <= nq; i++) {
+        const f = i / nq;
         qgrid.push(qspec.log ? 10 ** (Math.log10(e.lo) + f * (Math.log10(e.hi) - Math.log10(e.lo)))
                              : e.lo + f * (e.hi - e.lo));
       }
-      const safe = qgrid.filter(v => xgrid.every(xv => simulateCell({ ...base, [X]: xv, [Q]: v })));
+      const others = names.filter(n => n !== X && n !== Q);
+      const tri = others.length <= 3;
+      let rcombos = [{}];
+      for (const R of others) {
+        const re = effRange(R);
+        const vals = tri ? [re.lo, midOf(R, re.lo, re.hi), re.hi] : [re.lo, re.hi];
+        const next = [];
+        for (const c of rcombos) for (const v of vals) next.push({ ...c, [R]: v });
+        rcombos = next;
+      }
+      const defCombo = {};
+      for (const R of others) defCombo[R] = base[R];
+      if (!rcombos.some(c => others.every(R => c[R] === defCombo[R]))) rcombos.push(defCombo);
+      const ok = qgrid.map(v => xgrid.every(xv => rcombos.every(rc => simulateCell({ ...base, ...rc, [X]: xv, [Q]: v }))));
+      const runs = [];
+      let s = -1;
+      for (let i = 0; i <= qgrid.length; i++) {
+        if (i < qgrid.length && ok[i]) { if (s < 0) s = i; }
+        else if (s >= 0) { runs.push([s, i - 1]); s = -1; }
+      }
+      const di = qgrid.indexOf(qspec.def);
+      let pick = (di >= 0 && ok[di]) ? runs.find(r => r[0] <= di && di <= r[1]) : null;
+      if (!pick && runs.length) pick = runs.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
       const fmt = v => qspec.log ? v.toExponential(2) : String(Math.round(v * 1000) / 1000);
-      if (safe.length) {
-        const s0 = safe[0], s1 = safe[safe.length - 1];
+      if (pick) {
+        const s0 = qgrid[pick[0]], s1 = qgrid[pick[1]];
         setSliderLimits(Q, s0, s1);
         setSliderValue(Q, midOf(Q, s0, s1));
         applied.push(Q + ': [' + fmt(s0) + ', ' + fmt(s1) + ']');
@@ -313,7 +337,7 @@ async function applyCond() {
       }
     }
     if (tok !== applyToken) return;
-    badge.textContent = 'applied given ' + X + ' in [' + lo + ', ' + hi + '] — ' + applied.join(', ');
+    badge.textContent = 'applied given ' + X + ' in [' + lo + ', ' + hi + '] \u2014 empirical box-sampled ranges: ' + applied.join(', ');
     update(); updateStrips(); drawHeat();
   }
 }
